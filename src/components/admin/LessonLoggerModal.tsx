@@ -399,38 +399,38 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 md:p-5 bg-slate-900/75 backdrop-blur-xs overflow-hidden animate-in fade-in duration-200">
       <div className="bg-[#FFFDF7] w-full h-[96vh] max-w-[1600px] rounded-2xl md:rounded-3xl shadow-2xl border border-amber-900/20 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Studio Top Header Bar */}
-        <div className="px-5 py-3.5 bg-white border-b border-amber-100 flex items-center justify-between gap-4 shrink-0 shadow-2xs">
+        <div className="px-5 py-3.5 bg-white border-b border-stone-200/80 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center font-black shadow-md shadow-amber-500/20 text-lg shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#0B2545] text-amber-300 flex items-center justify-center font-semibold text-base shrink-0">
               M
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                <h2 className="text-base sm:text-lg font-semibold text-[#1F1B16] tracking-tight">
                   {editLesson
-                    ? tx('แก้ไขบันทึกคาบเรียน', 'Edit Lesson Log')
+                    ? tx('แก้ไขบันทึกคาบเรียน', 'Edit lesson log')
                     : tx('MaxUp Lesson Studio', 'MaxUp Lesson Studio')}
                 </h2>
                 <span
-                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
                     editLesson
-                      ? 'bg-amber-100 text-amber-900 border-amber-300'
+                      ? 'bg-amber-50 text-amber-900 border-amber-200'
                       : sessionType === 'completed'
-                      ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                      : 'bg-blue-100 text-blue-900 border-blue-300'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-stone-100 text-[#0B3B8C] border-stone-200'
                   }`}
                 >
                   {editLesson
                     ? tx('โหมดแก้ไข', 'Editing')
                     : sessionType === 'completed'
-                    ? tx('โหมดสอนแล้ว (Completed)', 'Completed Mode')
-                    : tx('โหมดลงตารางล่วงหน้า (Upcoming)', 'Upcoming Mode')}
+                    ? tx('บันทึกคาบที่สอนแล้ว', 'Completed log')
+                    : tx('ลงตารางสอนล่วงหน้า', 'Advance schedule')}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 truncate hidden sm:block">
+              <p className="text-xs text-[#5E554A] truncate hidden sm:block">
                 {tx(
                   'บันทึกผลการสอนจริงหรือลงตารางสอนล่วงหน้า พร้อมเลือกหัวข้อสารบัญและคำนวณชั่วโมงอัตโนมัติ',
-                  'Record lesson results or advance schedule with interactive syllabus & auto-duration.'
+                  'Record lesson results or advance schedule with interactive syllabus and auto-duration'
                 )}
               </p>
             </div>
@@ -438,30 +438,30 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
 
           {/* Segmented Control in Top Bar (when not editing) */}
           {!editLesson && (
-            <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            <div className="hidden md:flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200/80 shrink-0">
               <button
                 type="button"
                 onClick={() => setSessionType('completed')}
-                className={`py-1.5 px-3.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`py-1.5 px-3.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                   sessionType === 'completed'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-[#5E554A] hover:text-[#1F1B16]'
                 }`}
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>{tx('✅ บันทึกคาบที่สอนแล้ว', 'Recorded Lesson')}</span>
+                <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>{tx('บันทึกคาบที่สอนแล้ว', 'Recorded lesson')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSessionType('upcoming')}
-                className={`py-1.5 px-3.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`py-1.5 px-3.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                   sessionType === 'upcoming'
-                    ? 'bg-blue-900 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B2545] text-white'
+                    : 'text-[#5E554A] hover:text-[#1F1B16]'
                 }`}
               >
-                <Calendar className="w-3.5 h-3.5 text-amber-300" />
-                <span>{tx('📅 ลงตารางสอนล่วงหน้า', 'Advance Schedule')}</span>
+                <Calendar className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.5} />
+                <span>{tx('ลงตารางสอนล่วงหน้า', 'Advance schedule')}</span>
               </button>
             </div>
           )}

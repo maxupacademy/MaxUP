@@ -90,63 +90,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
-      {/* 21st.dev Editorial Hero Bar - Clean, Authoritative, Non-AI */}
-      <section className="relative overflow-hidden bg-[#001B48] text-white rounded-3xl p-5 sm:p-7 border border-blue-900/60 shadow-sm">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-10"
-          style={{
-            backgroundImage: 'radial-gradient(rgba(255, 122, 0, 0.4) 1px, transparent 1px)',
-            backgroundSize: '20px 20px',
-          }}
-        />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+      {/* Instructor Header Bar (Warm Paper + Solid Navy Accent) */}
+      <section className="bg-white border border-stone-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           {/* Left: Identity + Mascot */}
           <div className="flex items-center gap-4">
-            <div className="relative shrink-0">
-              <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl overflow-hidden ring-2 ring-amber-400/80 shadow-md bg-white/10">
-                <img
-                  src="/mascot/pumpkin_lab.jpg"
-                  alt="Pumpkin"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-[#001B48]" />
+            <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200 shrink-0 bg-stone-100">
+              <img
+                src="/mascot/pumpkin_lab.jpg"
+                alt="Pumpkin"
+                className="w-full h-full object-cover"
+              />
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+                <span className="text-xs font-medium text-[#0B3B8C]">
                   {tx('ห้องเรียนผู้สอน', 'Instructor Workspace')}
                 </span>
-                <span className="text-blue-300/40 text-xs">•</span>
-                <span className="text-[11px] text-blue-200">MaxUp Academy</span>
+                <span className="text-stone-300 text-xs">•</span>
+                <span className="text-xs text-[#7B7266]">MaxUp Academy</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                {tx(`สวัสดีครับ ${adminProfile.fullName}`, `Welcome back, ${adminProfile.fullName}`)}
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1F1B16]">
+                {adminProfile.fullName}
               </h1>
-              <p className="text-xs text-blue-200/90 flex items-center gap-1.5 flex-wrap">
-                <span>{tx('วิชาหลัก:', 'Active Course:')}</span>
-                <span className="font-bold text-amber-300">{activeSubject.name}</span>
-                <span className="text-blue-400 text-[10px]">({students.length} {tx('นักเรียน', 'Students')})</span>
+              <p className="text-xs text-[#5E554A] flex items-center gap-1.5 flex-wrap">
+                <span>{tx('วิชาหลัก:', 'Active course:')}</span>
+                <span className="font-medium text-[#0B3B8C]">{activeSubject.name}</span>
+                <span className="text-[#7B7266] tabular-nums">({students.length} {tx('นักเรียน', 'students')})</span>
               </p>
             </div>
           </div>
 
-          {/* Right: High-Fitts Primary CTA & Compact Tools */}
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap pt-2 md:pt-0 border-t border-white/10 md:border-none">
+          {/* Right: Primary CTA & Secondary Tools */}
+          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap pt-2 md:pt-0 border-t border-stone-200/60 md:border-none">
             <button
               onClick={() => onOpenLessonModal()}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-black text-white bg-[#FF7A00] hover:bg-[#E66E00] active:scale-97 transition-all rounded-xl shadow-md min-h-[44px] cursor-pointer"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#0B2545] hover:bg-[#133660] active:scale-[0.98] transition-colors rounded-xl min-h-[40px] cursor-pointer"
               title={tx('ลงตารางสอนล่วงหน้า หรือ บันทึกคาบที่สอนแล้ว', 'Schedule Ahead or Log Lesson')}
             >
-              <PlusCircle className="w-4 h-4" />
-              <span>{tx('+ จัดการคาบสอน', '+ Session')}</span>
+              <PlusCircle className="w-4 h-4 text-amber-400" strokeWidth={1.5} />
+              <span>{tx('จัดการคาบสอน', 'Add session')}</span>
             </button>
 
             <button
               onClick={onNavigateToSyllabus}
-              className="px-4 py-2.5 text-xs font-bold text-blue-100 hover:text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-xl transition-all min-h-[44px] cursor-pointer"
+              className="px-4 py-2.5 text-xs font-medium text-[#1F1B16] bg-stone-100 hover:bg-stone-200/80 border border-stone-200/80 rounded-xl transition-colors min-h-[40px] cursor-pointer tabular-nums"
             >
               {tx(`สารบัญวิชา (${activeSubject.topics.length})`, `Syllabus (${activeSubject.topics.length})`)}
             </button>
@@ -154,9 +143,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {onNavigateToSchedule && (
               <button
                 onClick={onNavigateToSchedule}
-                className="px-4 py-2.5 text-xs font-bold text-amber-200 hover:text-amber-100 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 rounded-xl transition-all min-h-[44px] cursor-pointer"
+                className="px-4 py-2.5 text-xs font-medium text-[#1F1B16] bg-stone-100 hover:bg-stone-200/80 border border-stone-200/80 rounded-xl transition-colors min-h-[40px] cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Calendar className="w-3.5 h-3.5 inline mr-1 text-amber-300" />
+                <Calendar className="w-4 h-4 text-[#5E554A]" strokeWidth={1.5} />
                 <span>{tx('ตารางสอน', 'Schedule')}</span>
               </button>
             )}
@@ -164,26 +153,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </section>
 
-      {/* Smart Quick-Confirm Pending Sessions Banner (Option C: 1-Click Confirm) */}
+      {/* Smart Quick-Confirm Pending Sessions Banner */}
       {pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
-        <section className="bg-gradient-to-r from-amber-500/10 via-amber-50/70 to-emerald-500/10 border-2 border-amber-400/80 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <section className="bg-amber-50/70 border border-amber-300/80 rounded-2xl p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-amber-200/70">
             <div className="flex items-center gap-2.5">
-              <span className="relative flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
-              </span>
+              <span className="inline-flex rounded-full h-2.5 w-2.5 bg-amber-600 shrink-0" />
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                  <span>{tx('🔔 คาบเรียนที่ถึงเวลาแล้ว (รอคุณครูกดยืนยัน)', 'Completed Sessions Pending Confirmation')}</span>
-                  <span className="px-2 py-0.5 bg-amber-500 text-white text-[11px] font-bold rounded-full">
+                <h3 className="text-sm font-semibold text-[#1F1B16] flex items-center gap-2">
+                  <span>{tx('คาบเรียนที่ถึงเวลาแล้ว (รอยืนยัน)', 'Completed sessions pending confirmation')}</span>
+                  <span className="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300/80 text-[11px] font-medium tabular-nums rounded-md">
                     {pendingSchedulePlans.length} {tx('คาบ', 'sessions')}
                   </span>
                 </h3>
-                <p className="text-xs text-slate-600 mt-0.5">
+                <p className="text-xs text-[#5E554A] mt-0.5">
                   {tx(
-                    'ระบบตรวจพบคาบที่เลยเวลาแล้ว สามารถกด "ยืนยันว่าสอนแล้ว" ได้ใน 1 คลิก เพื่อบันทึกเป็นคาบจริงและอัปเดตสารบัญทันที',
-                    'Past scheduled sessions detected. Confirm with 1 click to convert to real lessons and update syllabus.'
+                    'ระบบตรวจพบคาบที่เลยเวลาแล้ว กดยืนยันเพื่อบันทึกเป็นคาบจริงและอัปเดตสารบัญทันที',
+                    'Past scheduled sessions detected. Confirm to convert to real lessons and update syllabus.'
                   )}
                 </p>
               </div>

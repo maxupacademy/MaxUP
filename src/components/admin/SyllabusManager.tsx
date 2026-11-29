@@ -29,6 +29,8 @@ import {
   Layers,
   FolderOpen,
   Check,
+  PenTool,
+  Lock,
 } from 'lucide-react';
 import { MathText } from '../ui/MathText';
 
@@ -619,25 +621,25 @@ export const SyllabusManager: React.FC = () => {
           totalSubCount > 0 ? Math.round((completedSubCount / totalSubCount) * 100) : 0;
 
         return (
-          <div className="bg-gradient-to-r from-amber-50/90 via-white to-blue-50/70 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 text-xs shadow-2xs">
+          <div className="bg-white border border-stone-200/80 rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 text-xs shadow-2xs">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-900 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
-                  <CheckCircle2 className="w-5 h-5 text-amber-300" />
+                <div className="w-9 h-9 rounded-xl bg-[#0B2545] text-white flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="font-bold text-slate-900 text-sm">
-                      {tx('ติดตามสถานะการเรียนและจำนวนครั้งที่เรียน', 'Learning Progress & Study Count')}
+                    <h4 className="font-semibold text-[#1F1B16] text-sm">
+                      {tx('ติดตามสถานะการเรียนและจำนวนครั้งที่เรียน', 'Learning progress & study count')}
                     </h4>
-                    <span className="text-[11px] bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full border border-amber-300">
-                      {tx('ซิงค์อัตโนมัติ', 'Auto-Synced')}
+                    <span className="text-[11px] bg-stone-100 text-[#5E554A] font-medium px-2 py-0.5 rounded-md border border-stone-200/80">
+                      {tx('ซิงค์อัตโนมัติ', 'Auto-synced')}
                     </span>
                   </div>
-                  <p className="text-slate-600 text-[11px] mt-0.5">
+                  <p className="text-[#5E554A] text-[11px] mt-0.5">
                     {tx(
                       'เรื่องที่เรียนแล้วจะแสดงกรอบสีเขียว พร้อมนับจำนวนครั้งที่เรียนให้อัตโนมัติ (คลิกที่กล่องเพื่อเปิดดูหัวข้อย่อย)',
-                      'Completed topics are highlighted with a green border. Click any card to expand subtopics.'
+                      'Completed topics are highlighted with a green border. Click any card to expand subtopics'
                     )}
                   </p>
                 </div>
@@ -645,20 +647,20 @@ export const SyllabusManager: React.FC = () => {
 
               {/* Student Selector (If Admin) or Student Info (If Student) */}
               {currentUserRole === 'admin' ? (
-                <div className="flex items-center gap-2 self-start md:self-auto shrink-0 bg-white p-2 rounded-xl border border-amber-200 shadow-2xs">
-                  <span className="font-semibold text-slate-700 whitespace-nowrap flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5 text-blue-900" />
+                <div className="flex items-center gap-2 self-start md:self-auto shrink-0 bg-[#F7F4EE] p-2 rounded-xl border border-stone-200/80">
+                  <span className="font-medium text-[#5E554A] whitespace-nowrap flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-[#0B3B8C]" strokeWidth={1.5} />
                     <span>{tx('นักเรียน:', 'Student:')}</span>
                   </span>
                   {students.length === 0 ? (
-                    <span className="text-slate-400 italic">{tx('ยังไม่มีนักเรียน', 'No students')}</span>
+                    <span className="text-[#7B7266] italic">{tx('ยังไม่มีนักเรียน', 'No students')}</span>
                   ) : (
                     <select
                       value={effectiveStudentId}
                       onChange={(e) => setSelectedStudentFilterId(e.target.value)}
-                      className="bg-amber-50/70 border border-amber-300 font-bold text-slate-900 rounded-lg px-2.5 py-1 text-xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      className="bg-white border border-stone-200/80 font-medium text-[#1F1B16] rounded-lg px-2.5 py-1 text-xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#0B3B8C]"
                     >
-                      <option value="all">{tx('🌐 ภาพรวมทุกคน', '🌐 All Students')}</option>
+                      <option value="all">{tx('ภาพรวมทุกคน', 'All students')}</option>
                       {students.map((st) => (
                         <option key={st.id} value={st.id}>
                           {st.nickname} {st.fullName ? `— ${st.fullName}` : ''}
@@ -668,25 +670,25 @@ export const SyllabusManager: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl self-start md:self-auto shrink-0">
+                <div className="flex items-center gap-2 text-xs font-medium text-[#0B3B8C] bg-stone-100 border border-stone-200/80 px-3 py-1.5 rounded-xl self-start md:self-auto shrink-0">
                   <span>{tx('ผู้เรียน:', 'Student:')} {currentUser?.nickname || tx('นักเรียน', 'Student')}</span>
                 </div>
               )}
             </div>
 
             {/* Course Progress Bar */}
-            <div className="pt-2.5 border-t border-amber-200/70 space-y-1.5">
+            <div className="pt-2.5 border-t border-stone-200/70 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-700">
-                  {tx(`ความคืบหน้าคอร์ส ${activeSubject?.name || ''}`, `${activeSubject?.name || 'Course'} Progress`)}
+                <span className="font-medium text-[#5E554A]">
+                  {tx(`ความคืบหน้าคอร์ส ${activeSubject?.name || ''}`, `${activeSubject?.name || 'Course'} progress`)}
                 </span>
-                <span className="font-mono font-bold text-emerald-700">
+                <span className="font-mono tabular-nums font-medium text-emerald-700">
                   {completedSubCount}/{totalSubCount} {tx('หัวข้อ', 'topics')} ({courseProgressPercent}%)
                 </span>
               </div>
-              <div className="w-full bg-slate-200/80 rounded-full h-2.5 overflow-hidden">
+              <div className="w-full bg-stone-200/80 rounded-full h-2 overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-emerald-500 to-teal-500 h-2.5 rounded-full transition-all duration-500"
+                  className="bg-emerald-600 h-2 rounded-full transition-[width] duration-300"
                   style={{ width: `${courseProgressPercent}%` }}
                 />
               </div>
@@ -1282,17 +1284,18 @@ export const SyllabusManager: React.FC = () => {
                                     </button>
                                   )}
 
-                                  {/* ✍️ Handwritten Solution Button */}
+                                  {/* Handwritten Solution Button */}
                                   {handwrittenUrl ? (
                                     <a
                                       href={handwrittenUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="flex items-center gap-1.5 text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-1.5 rounded-xl transition-all shadow-2xs"
+                                      className="flex items-center gap-1.5 text-xs font-medium text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300/80 px-2.5 py-1 rounded-lg transition-colors"
                                       title="เปิดไฟล์/ลิงก์เฉลยจากการเขียนลายมือครู Max"
                                     >
-                                      <span>✍️ เฉลยลายมือ</span>
-                                      <ExternalLink className="w-3.5 h-3.5 text-amber-700" />
+                                      <PenTool className="w-3.5 h-3.5 text-amber-700" strokeWidth={1.5} />
+                                      <span>{tx('เฉลยลายมือ', 'Handwritten')}</span>
+                                      <ExternalLink className="w-3 h-3 text-amber-700" strokeWidth={1.5} />
                                     </a>
                                   ) : currentUserRole === 'admin' ? (
                                     <button
@@ -1305,24 +1308,26 @@ export const SyllabusManager: React.FC = () => {
                                           googleDriveUrl: sub.googleDriveUrl || '',
                                         })
                                       }
-                                      className="flex items-center gap-1 text-[11px] text-amber-800 bg-amber-50/70 hover:bg-amber-100 border border-dashed border-amber-300 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer shadow-2xs"
+                                      className="flex items-center gap-1 text-[11px] text-amber-800 bg-amber-50/70 hover:bg-amber-100 border border-dashed border-amber-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                                       title="แปะลิงก์เฉลยลายมือสำหรับหัวข้อนี้"
                                     >
-                                      <span>+ ✍️ แปะเฉลย</span>
+                                      <PenTool className="w-3 h-3 text-amber-700" strokeWidth={1.5} />
+                                      <span>+ {tx('แปะเฉลย', 'Add solution')}</span>
                                     </button>
                                   ) : null}
 
-                                  {/* 📂 Google Drive Sheet Button */}
+                                  {/* Google Drive Sheet Button */}
                                   {driveUrl ? (
                                     <a
                                       href={driveUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="flex items-center gap-1.5 text-xs font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-3 py-1.5 rounded-xl transition-all shadow-2xs"
+                                      className="flex items-center gap-1.5 text-xs font-medium text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300/80 px-2.5 py-1 rounded-lg transition-colors"
                                       title="เปิดไฟล์ชีทเรียน Google Drive"
                                     >
-                                      <span>📂 ชีท Drive</span>
-                                      <ExternalLink className="w-3.5 h-3.5 text-emerald-700" />
+                                      <FolderOpen className="w-3.5 h-3.5 text-emerald-700" strokeWidth={1.5} />
+                                      <span>{tx('ชีท Drive', 'Drive sheet')}</span>
+                                      <ExternalLink className="w-3 h-3 text-emerald-700" strokeWidth={1.5} />
                                     </a>
                                   ) : currentUserRole === 'admin' ? (
                                     <button
@@ -1335,10 +1340,11 @@ export const SyllabusManager: React.FC = () => {
                                           googleDriveUrl: '',
                                         })
                                       }
-                                      className="flex items-center gap-1 text-[11px] text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 border border-dashed border-emerald-300 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer shadow-2xs"
+                                      className="flex items-center gap-1 text-[11px] text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 border border-dashed border-emerald-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                                       title="แปะลิงก์ Google Drive ชีทเรียน"
                                     >
-                                      <span>+ 📂 แปะ Drive</span>
+                                      <FolderOpen className="w-3 h-3 text-emerald-700" strokeWidth={1.5} />
+                                      <span>+ {tx('แปะ Drive', 'Add Drive')}</span>
                                     </button>
                                   ) : null}
 
@@ -1381,8 +1387,8 @@ export const SyllabusManager: React.FC = () => {
                                             ({latestDate})
                                           </span>
                                         )}
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-950 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg shadow-2xs whitespace-nowrap">
-                                          <Flame className="w-3.5 h-3.5 text-amber-600" />
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-amber-950 bg-amber-100 border border-amber-300/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
+                                          <Flame className="w-3.5 h-3.5 text-amber-600" strokeWidth={1.5} />
                                           <span>เรียน {totalStudyCount} ครั้ง</span>
                                         </span>
                                       </div>

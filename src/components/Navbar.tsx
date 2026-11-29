@@ -74,7 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const tabs = currentUserRole === 'admin' ? adminTabs : studentTabs;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
+    <header className="sticky top-0 z-40 bg-[#FDFBF7] border-b border-stone-200/80">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Brand Logo & Mascot */}
         <div
@@ -82,13 +82,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex items-center gap-2 shrink-0 cursor-pointer group"
         >
           <MaxUpLogo size="sm" showSubtitle={false} />
-          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-black text-[#0B48A1] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-            <span className="w-2 h-2 rounded-full bg-[#FF7A00]" />
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0B3B8C] bg-stone-100 px-2.5 py-0.5 rounded-md border border-stone-200/80">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
             Academy
           </span>
           {/* Mini Pumpkin Mascot Avatar */}
           <div
-            className="w-7 h-7 rounded-full overflow-hidden border border-amber-300 shadow-2xs shrink-0 transition-transform group-hover:scale-110"
+            className="w-7 h-7 rounded-full overflow-hidden border border-stone-200 shrink-0"
             style={{
               backgroundImage: 'url(/mascot/pumpkin_poses.png)',
               backgroundSize: '200% 200%',
@@ -98,8 +98,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           />
         </div>
 
-        {/* Center: 21st.dev Tubelight Animated Navigation Pills */}
-        <nav className="hidden md:flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/70 rounded-2xl shrink-0">
+        {/* Center: Quiet Navigation Tabs */}
+        <nav className="hidden md:flex items-center gap-1 p-1 bg-stone-100/90 border border-stone-200/80 rounded-xl shrink-0">
           {tabs.map((tab) => {
             const isActive =
               currentTab === tab.id ||
@@ -110,26 +110,27 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setCurrentTab(tab.id)}
-                className={`relative flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
-                  isActive ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  isActive ? 'text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="navbar-active-pill"
-                    className="absolute inset-0 bg-slate-900 rounded-xl shadow-xs"
-                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 bg-[#1F1B16] rounded-lg"
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   />
                 )}
                 <Icon
-                  className={`relative z-10 w-3.5 h-3.5 ${
-                    isActive ? 'text-amber-400' : 'text-slate-500'
+                  className={`relative z-10 w-4 h-4 ${
+                    isActive ? 'text-amber-400' : 'text-stone-500'
                   }`}
+                  strokeWidth={1.5}
                 />
-                <span className="relative z-10 flex items-center gap-1">
+                <span className="relative z-10 flex items-center gap-1.5">
                   {tab.label}
                   {tab.id === 'schedule' && currentUserRole === 'admin' && pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse inline-block" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block" />
                   )}
                 </span>
               </button>
@@ -173,14 +174,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {currentUserRole === 'admin' && (
             <button
               onClick={() => onOpenLessonModal()}
-              className="relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-98 transition-all rounded-xl shadow-2xs whitespace-nowrap cursor-pointer shrink-0"
+              className="relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F1B16] bg-amber-400 hover:bg-amber-300 active:scale-[0.98] transition-colors rounded-lg whitespace-nowrap cursor-pointer shrink-0"
               title={tx('ลงตารางสอนล่วงหน้า หรือ บันทึกคาบที่สอนแล้ว', 'Schedule Ahead or Log Lesson')}
             >
-              <PlusCircle className="w-3.5 h-3.5 text-slate-950" />
-              <span>{tx('+ คาบสอน', '+ Session')}</span>
+              <PlusCircle className="w-4 h-4 text-[#1F1B16]" strokeWidth={1.5} />
+              <span>{tx('เพิ่มคาบสอน', 'Add session')}</span>
               {pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
                 <span
-                  className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-red-600 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs animate-pulse"
+                  className="ml-0.5 min-w-[18px] h-[18px] px-1 bg-red-600 text-white text-[10px] font-medium tabular-nums rounded-md flex items-center justify-center"
                   title={tx(`${pendingSchedulePlans.length} คาบรอคุณครูกดยืนยัน`, `${pendingSchedulePlans.length} completed sessions awaiting confirmation`)}
                 >
                   {pendingSchedulePlans.length}

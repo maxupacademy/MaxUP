@@ -116,94 +116,77 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#001B48] via-[#072B61] to-[#001B48] flex flex-col lg:flex-row relative">
+    <div className="min-h-screen bg-[#F7F4EE] flex flex-col lg:flex-row relative">
       {/* Top-right floating language switcher */}
       <div className="fixed top-4 right-4 z-50">
-        <LanguageToggle variant="dark" />
+        <LanguageToggle variant="light" />
       </div>
 
-      {/* ═══════════════════════════════════════════════════
-          LEFT PANEL — Brand & Pumpkin Mascot Welcome
-      ═══════════════════════════════════════════════════ */}
-      <div
-        className="lg:w-[48%] xl:w-[46%] flex flex-col justify-between p-8 sm:p-10 lg:p-12 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-blue-800/40 text-white"
-        style={{
-          backgroundImage:
-            'radial-gradient(rgba(251, 191, 36, 0.12) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
-        }}
-      >
-        {/* Top: Logo & Mascot Badge */}
+      {/* Left Panel — Brand & Study Context */}
+      <div className="lg:w-[46%] xl:w-[44%] bg-[#0B2545] flex flex-col justify-between p-8 sm:p-10 lg:p-12 relative border-b lg:border-b-0 lg:border-r border-stone-200/20 text-white">
+        {/* Top: Logo */}
         <div className="flex items-center justify-between">
-          <div>
+          <div className="flex items-center gap-3">
             <MaxUpLogo size="sm" showSubtitle={false} />
-            <div className="flex items-center gap-2 mt-2.5">
-              <span className="text-[11px] font-black tracking-widest text-[#FF7A00] uppercase bg-amber-400/10 px-2.5 py-0.5 rounded-md border border-amber-400/30">
-                MaxUp Academy
-              </span>
-              <span className="text-[11px] font-semibold text-purple-300 bg-purple-500/15 px-2 py-0.5 rounded-md border border-purple-400/30">
-                🐱 Pumpkin
-              </span>
-            </div>
+            <span className="text-[11px] font-medium text-amber-300 bg-white/10 px-2.5 py-0.5 rounded-md border border-white/15">
+              MaxUp Academy
+            </span>
           </div>
         </div>
 
-        {/* Middle: Headline, Pumpkin Mascot & Feature Cards */}
+        {/* Middle: Headline, Pumpkin Mascot & Feature List */}
         <div className="my-8 lg:my-0">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 mb-6">
-            {/* Pumpkin Mascot Avatar */}
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-amber-400/80 shadow-lg shrink-0 bg-white/10">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 mb-8">
+            <div className="w-20 h-20 rounded-2xl overflow-hidden border border-white/20 shrink-0 bg-white/10">
               <img
                 src="/mascot/pumpkin_lab.jpg"
-                alt="น้องพัมคิน (Pumpkin - Professor Meow)"
+                alt="น้องพัมคิน (Pumpkin)"
                 className="w-full h-full object-cover"
               />
             </div>
             <div>
               <h1
-                className="text-2xl sm:text-3xl lg:text-[2.2rem] font-black text-white leading-[1.2] tracking-tight text-center sm:text-left"
+                className="text-2xl sm:text-3xl font-semibold text-white leading-[1.2] tracking-tight text-center sm:text-left"
                 style={{ textWrap: 'balance' }}
               >
                 {tx('ระบบดูแลการเรียน', 'Personalized Tutoring')}
                 <br />
-                <span className="text-[#FF7A00]">
+                <span className="text-amber-300">
                   {tx('ที่ออกแบบเพื่อน้องรายบุคคล', 'Built Around Every Student')}
                 </span>
               </h1>
-              <p className="mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed text-center sm:text-left">
+              <p className="mt-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed text-center sm:text-left">
                 {tx(
-                  'บันทึกคาบเรียน วางแผนตารางสอน และติดตามสารบัญวิชากับครูพี่แม็กและน้อง Pumpkin',
-                  'Track lessons, schedule sessions, and master subjects with Coach Max & Pumpkin.'
+                  'บันทึกคาบเรียน วางแผนตารางสอน และติดตามสารบัญวิชากับครูพี่แม็ก',
+                  'Track lessons, schedule sessions, and master subjects with Coach Max'
                 )}
               </p>
             </div>
           </div>
 
-          {/* Feature Cards in Royal Navy Glassmorphism */}
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {features.map(({ icon: Icon, label, sub }) => (
-              <SpotlightCard
+              <div
                 key={label}
-                spotlightColor="rgba(251, 191, 36, 0.18)"
-                className="rounded-2xl bg-white/5 backdrop-blur-sm border border-blue-400/20 p-3 hover:border-amber-400/50 transition-all"
+                className="rounded-xl bg-white/5 border border-white/10 p-3.5"
               >
                 <div className="flex items-start gap-3">
-                  <div className="mt-0.5 shrink-0 w-8 h-8 rounded-xl bg-[#001B48] border border-blue-400/30 flex items-center justify-center">
-                    <Icon className="w-4 h-4 text-amber-400" />
+                  <div className="mt-0.5 shrink-0 w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+                    <Icon className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-white">{label}</div>
-                    <div className="text-[11px] text-blue-200/80 mt-0.5 leading-snug">{sub}</div>
+                    <div className="text-xs font-medium text-white">{label}</div>
+                    <div className="text-[11px] text-slate-300 mt-0.5 leading-snug">{sub}</div>
                   </div>
                 </div>
-              </SpotlightCard>
+              </div>
             ))}
           </div>
         </div>
 
         {/* Bottom: Credential hint */}
-        <p className="text-[11px] text-blue-200/70 flex items-center gap-1.5 mt-6 lg:mt-0">
-          <Shield className="w-3.5 h-3.5 text-amber-400" />
+        <p className="text-[11px] text-slate-300 flex items-center gap-2 mt-6 lg:mt-0">
+          <Shield className="w-4 h-4 text-amber-300" strokeWidth={1.5} />
           <span>
             {tx(
               'เข้าสู่ระบบแล้วจะเข้าสู่หน้าแดชบอร์ดทันที',
@@ -213,16 +196,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         </p>
       </div>
 
-      {/* ═══════════════════════════════════════════════════
-          RIGHT PANEL — Clean Auth Card (MaxUp CI Style)
-      ═══════════════════════════════════════════════════ */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-gradient-to-b from-[#001B48]/90 via-[#072B61]/80 to-[#001B48]/95">
-        <div className="w-full max-w-md bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden text-slate-800">
-          {/* Subtle top highlight line in MaxUp Orange */}
-          <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-[#0B48A1] via-[#FF7A00] to-[#FBBF24]" />
-
+      {/* Right Panel — Auth Card */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-[#F7F4EE]">
+        <div className="w-full max-w-md bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-xs text-[#1F1B16]">
           {/* Segmented Control Switcher */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl mb-6">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 border border-stone-200/80 rounded-xl mb-6">
             {(['signin', 'signup'] as const).map((mode) => (
               <button
                 key={mode}
@@ -231,10 +209,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   setAuthMode(mode);
                   clearAuthError();
                 }}
-                className={`py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   authMode === mode
-                    ? 'bg-[#0B48A1] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#0B2545] text-white'
+                    : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 {mode === 'signin'
@@ -244,12 +222,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             ))}
           </div>
 
-          <h2 className="text-xl font-black text-slate-900 mb-1">
+          <h2 className="text-xl font-semibold text-[#1F1B16] mb-1">
             {authMode === 'signin'
-              ? tx('ยินดีต้อนรับกลับมา', 'Welcome Back')
+              ? tx('เข้าสู่ระบบ MaxUp Academy', 'Sign in to MaxUp Academy')
               : tx('สร้างบัญชีนักเรียนใหม่', 'Student Registration')}
           </h2>
-          <p className="text-xs text-slate-500 mb-6">
+          <p className="text-xs text-[#5E554A] mb-6">
             {authMode === 'signin'
               ? tx('กรอกชื่อผู้ใช้งานและรหัสผ่านเพื่อเข้าสู่แดชบอร์ด', 'Enter your credentials to access your dashboard')
               : tx('กรอกข้อมูลส่วนตัวพร้อมรหัสเข้าคอร์สเรียนจากครูแม็ก', 'Complete your details with the course passcode from Coach Max')}

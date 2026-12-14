@@ -15,6 +15,8 @@ import {
   CourseMaterial,
   HomeworkSubmission,
   StudyGroup,
+  PaymentRecord,
+  PaymentStatus,
 } from '../types';
 import {
   INITIAL_ADMIN,
@@ -46,6 +48,7 @@ import {
   collection,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
   getDocs,
   onSnapshot,
@@ -222,6 +225,29 @@ interface AppContextType {
     score: number,
     feedback: string
   ) => void;
+  submitHomeworkLink: (
+    homeworkId: string,
+    payload: { submissionUrl: string; submissionNote?: string }
+  ) => Promise<void>;
+  gradeHomework: (
+    homeworkId: string,
+    payload: {
+      earnedScore: number;
+      teacherFeedback: string;
+      status: 'graded' | 'revision_needed';
+      solutionUrl?: string;
+    }
+  ) => Promise<void>;
+
+  // Payments (แจ้งโอนและตรวจสอบสลิป)
+  payments: PaymentRecord[];
+  submitPaymentRecord: (
+    payload: Omit<PaymentRecord, 'id' | 'status' | 'createdAt'>
+  ) => Promise<PaymentRecord>;
+  verifyPaymentRecord: (
+    paymentId: string,
+    status: Extract<PaymentStatus, 'verified' | 'rejected'>
+  ) => Promise<void>;
 
   // Video Library
   videos: VideoLesson[];
@@ -455,6 +481,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [homeworks, setHomeworks] = useState<Homework[]>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}homeworks`);
     return saved ? JSON.parse(saved) : INITIAL_HOMEWORKS;
+  });
+
+  // Payments
+  const [payments, setPayments] = useState<PaymentRecord[]>(() => {
+    const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}payments`);
+    return saved ? JSON.parse(saved) : [];
   });
 
   // Materials (PDFs)
@@ -916,7 +948,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (err) => console.warn('StudyGroups realtime note:', err)
     );
 
+    // 10. Realtime Payments Listener
+    const unsubPayments = onSnapshot(
+      collection(db, 'payments'),
+      (snapshot) => {
+        const remotePayments: PaymentRecord[] = [];
+        snapshot.forEach((docItem) => {
+          remotePayments.push(docItem.data() as PaymentRecord);
+        });
+        remotePayments.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setPayments(remotePayments);
+      },
+      (err) => console.warn('Payments realtime note:', err)
+    );
+
     return () => {
+      unsubPayments();
       unsubStudyGroups();
       unsubLessons();
       unsubProgress();
@@ -1932,6 +1979,104 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const submitHomeworkLink = async (
+    homeworkId: string,
+    payload: { submissionUrl: string; submissionNote?: string }
+  ) => {
+    const submittedAt = new Date().toISOString();
+    const updates = {
+      submissionUrl: payload.submissionUrl.trim(),
+      submissionNote: payload.submissionNote?.trim() || '',
+      submittedAt,
+      status: 'submitted' as const,
+    };
+
+    setHomeworks((prev) =>
+      prev.map((hw) => (hw.id === homeworkId ? { ...hw, ...updates } : hw))
+    );
+
+    try {
+      await updateDoc(doc(db, 'homeworks', homeworkId), updates);
+    } catch {
+      const target = homeworks.find((h) => h.id === homeworkId);
+      if (target) {
+        await setDoc(doc(db, 'homeworks', homeworkId), { ...target, ...updates }).catch(() => {});
+      }
+    }
+  };
+
+  const gradeHomework = async (
+    homeworkId: string,
+    payload: {
+      earnedScore: number;
+      teacherFeedback: string;
+      status: 'graded' | 'revision_needed';
+      solutionUrl?: string;
+    }
+  ) => {
+    const gradedAt = new Date().toISOString();
+    const updates = {
+      earnedScore: payload.earnedScore,
+      teacherFeedback: payload.teacherFeedback.trim(),
+      status: payload.status,
+      ...(payload.solutionUrl !== undefined ? { solutionUrl: payload.solutionUrl.trim() } : {}),
+      gradedAt,
+    };
+
+    setHomeworks((prev) =>
+      prev.map((hw) => (hw.id === homeworkId ? { ...hw, ...updates } : hw))
+    );
+
+    try {
+      await updateDoc(doc(db, 'homeworks', homeworkId), updates);
+    } catch {
+      const target = homeworks.find((h) => h.id === homeworkId);
+      if (target) {
+        await setDoc(doc(db, 'homeworks', homeworkId), { ...target, ...updates }).catch(() => {});
+      }
+    }
+  };
+
+  // Payments (PromptPay notification & verification)
+  const submitPaymentRecord = async (
+    payload: Omit<PaymentRecord, 'id' | 'status' | 'createdAt'>
+  ): Promise<PaymentRecord> => {
+    const id = `pay_${Date.now()}`;
+    const record: PaymentRecord = {
+      ...payload,
+      id,
+      status: 'pending_review',
+      createdAt: new Date().toISOString(),
+    };
+    setPayments((prev) => {
+      const next = [record, ...prev];
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}payments`, safeJsonStringify(next));
+      return next;
+    });
+    await setDoc(doc(db, 'payments', id), record).catch(() => {});
+    return record;
+  };
+
+  const verifyPaymentRecord = async (
+    paymentId: string,
+    status: Extract<PaymentStatus, 'verified' | 'rejected'>
+  ) => {
+    const verifiedAt = new Date().toISOString();
+    setPayments((prev) => {
+      const next = prev.map((p) => (p.id === paymentId ? { ...p, status, verifiedAt } : p));
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}payments`, safeJsonStringify(next));
+      return next;
+    });
+    try {
+      await updateDoc(doc(db, 'payments', paymentId), { status, verifiedAt });
+    } catch {
+      const target = payments.find((p) => p.id === paymentId);
+      if (target) {
+        await setDoc(doc(db, 'payments', paymentId), { ...target, status, verifiedAt }).catch(() => {});
+      }
+    }
+  };
+
   // Video Management
   const addVideo = (videoData: Omit<VideoLesson, 'id' | 'sortOrder'>) => {
     const newVideo: VideoLesson = {
@@ -2394,6 +2539,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteHomework,
         submitHomework,
         gradeHomeworkSubmission,
+        submitHomeworkLink,
+        gradeHomework,
+        payments,
+        submitPaymentRecord,
+        verifyPaymentRecord,
 
         videos,
         addVideo,

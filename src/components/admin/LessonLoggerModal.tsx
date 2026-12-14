@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { Lesson, Homework } from '../../types';
 import { StudentGroupSelector } from '../common/StudentGroupSelector';
 import { HierarchicalTopicSelector } from '../common/HierarchicalTopicSelector';
+import { parseGoogleDriveLink, formatSafePreviewText } from '../../lib/contentGuards';
 import {
   X,
   Clock,
@@ -67,6 +68,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   const [teacherNote, setTeacherNote] = useState<string>('');
   const [googleDriveUrl, setGoogleDriveUrl] = useState<string>('');
   const [handwrittenSolutionUrl, setHandwrittenSolutionUrl] = useState<string>('');
+  const [mobileStep, setMobileStep] = useState<1 | 2>(1);
   const [hasHomework, setHasHomework] = useState<boolean>(false);
   const [hwTitle, setHwTitle] = useState<string>('');
   const [hwDescription, setHwDescription] = useState<string>('');
@@ -208,6 +210,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
         }
       }
       setErrorMessage('');
+      setMobileStep(1);
     }
   }, [isOpen, editLesson, initialPlanId, initialSessionType, students, courses, activeSubjectId]);
 
@@ -317,7 +320,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
         studentId: finalStudentId,
         studentIds: targetStudentIds,
         groupId: selectedGroupId,
-        title: finalNote.split('\n')[0].slice(0, 50) || `คาบเรียน ${lessonDate}`,
+        title: formatSafePreviewText(finalNote.split('\n')[0], 50) || `คาบเรียน ${lessonDate}`,
         date: lessonDate,
         startTime,
         endTime,
@@ -396,10 +399,11 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 md:p-5 bg-slate-900/75 backdrop-blur-xs overflow-hidden animate-in fade-in duration-200">
-      <div className="bg-[#FFFDF7] w-full h-[96vh] max-w-[1600px] rounded-2xl md:rounded-3xl shadow-2xl border border-amber-900/20 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 bg-slate-900/75 backdrop-blur-xs overflow-hidden animate-in fade-in duration-200">
+      <div className="bg-[#FFFDF7] w-full max-h-[92dvh] md:h-[94dvh] md:max-w-[1600px] rounded-t-2xl md:rounded-3xl shadow-2xl border border-amber-900/20 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Studio Top Header Bar */}
-        <div className="px-5 py-3.5 bg-white border-b border-stone-200/80 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-200/80 flex flex-col gap-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#0B2545] text-amber-300 flex items-center justify-center font-semibold text-base shrink-0">
               M
@@ -476,13 +480,40 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
               <X className="w-5 h-5" />
             </button>
           </div>
+          </div>
+
+          {/* Mobile / Tablet 2-Step Wizard Pills (< lg) */}
+          <div className="lg:hidden grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileStep(1)}
+              className={`py-1.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center ${
+                mobileStep === 1
+                  ? 'bg-[#0B48A1] text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              ขั้นที่ 1: ผู้เรียน &amp; เวลาเรียน
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileStep(2)}
+              className={`py-1.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center ${
+                mobileStep === 2
+                  ? 'bg-[#0B48A1] text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              ขั้นที่ 2: บทเรียน ({selectedSubtopicIds.length})
+            </button>
+          </div>
         </div>
 
         {/* Main Split Studio Area */}
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
             {/* Left Column (5 of 12 cols): Form Fields, Inputs, Notes */}
-            <div className="lg:col-span-5 h-full overflow-y-auto p-4 sm:p-5 md:p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-amber-200/70 bg-[#FFFDF7]">
+            <div className={`${mobileStep === 1 ? 'block' : 'hidden'} lg:block lg:col-span-5 h-full overflow-y-auto overscroll-contain p-4 sm:p-5 md:p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-amber-200/70 bg-[#FFFDF7]`}>
               {/* Mobile Segmented Control */}
               {!editLesson && (
                 <div className="md:hidden grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
@@ -807,6 +838,14 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                     placeholder="https://drive.google.com/file/d/..."
                     className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
                   />
+                  {googleDriveUrl.trim() && (() => {
+                    const info = parseGoogleDriveLink(googleDriveUrl);
+                    return (
+                      <p className={`mt-1 text-[11px] ${info.warningMessage ? 'text-amber-700' : 'text-emerald-700'}`}>
+                        {info.warningMessage || 'ลิงก์ Drive ถูกต้อง (อย่าลืมเปิดสิทธิ์ Anyone with the link can view)'}
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div>
@@ -821,6 +860,12 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                     placeholder="https://drive.google.com/..."
                     className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
                   />
+                  {handwrittenSolutionUrl.trim() && (() => {
+                    const info = parseGoogleDriveLink(handwrittenSolutionUrl);
+                    return info.warningMessage ? (
+                      <p className="mt-1 text-[11px] text-amber-700">{info.warningMessage}</p>
+                    ) : null;
+                  })()}
                 </div>
               </div>
 
@@ -881,7 +926,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
             </div>
 
             {/* Right Column (7 of 12 cols): Full-Height Interactive Syllabus */}
-            <div className="lg:col-span-7 h-full flex flex-col p-4 sm:p-5 md:p-6 bg-white overflow-hidden">
+            <div className={`${mobileStep === 2 ? 'flex' : 'hidden'} lg:flex lg:col-span-7 h-full flex-col p-4 sm:p-5 md:p-6 bg-white overflow-hidden`}>
               {/* Syllabus Header */}
               <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100 shrink-0">
                 <div className="min-w-0">
@@ -919,25 +964,64 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
           </div>
 
           {/* Bottom Sticky Summary & Action Bar */}
-          <div className="px-5 py-3.5 bg-white border-t border-amber-100 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xs">
-            {/* Quick Summary Badges */}
-            <div className="flex items-center gap-2 flex-wrap text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg font-medium">
+          <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#F8FAFC] border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-xs">
+            {/* Quick Summary Badges (Desktop & Tablet) */}
+            <div className="hidden sm:flex items-center gap-2 flex-wrap text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200 rounded-lg font-medium">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
                 {lessonDate} ({startTime} - {endTime})
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg font-bold text-amber-900">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg font-bold text-amber-900 font-mono">
                 <Clock className="w-3.5 h-3.5 text-amber-600" />
                 {durationHours} {tx('ชม.', 'hrs')} ({durationMinutes} {tx('นาที', 'mins')})
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 border border-blue-200 rounded-lg font-bold text-blue-900">
-                <BookOpen className="w-3.5 h-3.5 text-blue-700" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 border border-blue-200 rounded-lg font-bold text-[#0B48A1]">
+                <BookOpen className="w-3.5 h-3.5 text-[#0B48A1]" />
                 {selectedSubtopicIds.length} {tx('หัวข้อที่เลือก', 'topics selected')}
               </span>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex items-center gap-2.5 ml-auto">
+            {/* Mobile Stepper Navigation (< lg) */}
+            <div className="flex lg:hidden items-center justify-between w-full gap-2">
+              {mobileStep === 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    {tx('ยกเลิก', 'Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileStep(2)}
+                    className="flex-1 py-2.5 px-4 bg-[#0B48A1] hover:bg-[#001B48] text-white rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    ถัดไป: เลือกหัวข้อที่เรียน →
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setMobileStep(1)}
+                    className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    ← ย้อนกลับ
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 px-4 bg-[#FF7A00] hover:bg-[#F55D00] text-white rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{editLesson ? tx('บันทึกการเปลี่ยนแปลง', 'Save Changes') : tx('บันทึกคาบเรียน', 'Save Lesson')}</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Desktop Action Buttons (lg+) */}
+            <div className="hidden lg:flex items-center gap-2.5 ml-auto">
               <button
                 type="button"
                 onClick={onClose}

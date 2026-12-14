@@ -23,6 +23,7 @@ import {
   Sparkles,
   CheckCircle2,
   XCircle,
+  CreditCard,
 } from 'lucide-react';
 import { MathText } from '../ui/MathText';
 
@@ -53,6 +54,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     toggleSchedulePlanStatus,
     studyGroups,
     courses,
+    payments,
+    verifyPaymentRecord,
   } = useApp();
 
   const { tx } = useLanguage();
@@ -258,6 +261,93 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </section>
       )}
+
+      {/* Pending Payment Verification Widget (Phase 3.3) */}
+      {(() => {
+        const pendingPayments = payments.filter((p) => p.status === 'pending_review');
+        if (pendingPayments.length === 0) return null;
+        return (
+          <section className="bg-white border border-blue-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#0B48A1] text-white flex items-center justify-center shrink-0">
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-[#001B48] flex items-center gap-2">
+                    <span>รายการแจ้งโอนรอตรวจสอบ ({pendingPayments.length} รายการ)</span>
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    ผู้ปกครองและนักเรียนแจ้งโอนผ่าน PromptPay สามารถตรวจสอบยอดและกดอนุมัติได้ทันที
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {pendingPayments.map((payment) => (
+                <div
+                  key={payment.id}
+                  className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-[#001B48] text-sm">{payment.studentName}</span>
+                      {payment.courseName && (
+                        <span className="px-2 py-0.5 bg-blue-50 text-[#0B48A1] rounded-md font-semibold text-[11px]">
+                          {payment.courseName}
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 bg-[#FF7A00]/10 text-[#FF7A00] rounded-md font-bold font-mono tabular-nums">
+                        ฿{payment.amount.toLocaleString()}
+                      </span>
+                      <span className="text-slate-500 font-mono text-[11px]">
+                        โอนวันที่ {payment.transferDate} เวลา {payment.transferTime} น.
+                      </span>
+                      {payment.slipLast4Digits && (
+                        <span className="text-slate-500 font-mono text-[11px]">
+                          (อ้างอิง/ท้าย: {payment.slipLast4Digits})
+                        </span>
+                      )}
+                    </div>
+                    {payment.note && (
+                      <p className="text-slate-600 text-xs">หมายเหตุ: {payment.note}</p>
+                    )}
+                    {payment.slipDriveUrl && (
+                      <a
+                        href={payment.slipDriveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[#0B48A1] hover:underline font-medium"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>เปิดดูลิงก์สลิป</span>
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => verifyPaymentRecord(payment.id, 'verified')}
+                      className="px-3.5 py-1.5 bg-[#0B48A1] hover:bg-[#001B48] text-white rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>ยืนยันยอดโอน</span>
+                    </button>
+                    <button
+                      onClick={() => verifyPaymentRecord(payment.id, 'rejected')}
+                      className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>ปฏิเสธ/ตรวจสอบใหม่</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* 21st.dev Metric Bento Strip - Crisp Tabular Numbers, Zero Fluff */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">

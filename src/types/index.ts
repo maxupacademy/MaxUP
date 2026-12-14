@@ -86,6 +86,12 @@ export interface HomeworkSubmission {
   status: 'submitted' | 'graded';
 }
 
+export type HomeworkStatus =
+  | 'pending'          // Legacy / newly assigned
+  | 'submitted'        // Student submitted link/work
+  | 'graded'           // Teacher graded & gave feedback
+  | 'revision_needed'; // Teacher requested redo
+
 export interface Homework {
   id: string;
   lessonId?: string;
@@ -94,8 +100,9 @@ export interface Homework {
   studentId: string; // 'all' or specific studentId
   title: string;
   description: string;
+  attachmentUrl?: string;      // Teacher's problem sheet Drive URL
   dueDate: string;
-  status: 'pending' | 'submitted' | 'graded';
+  status: HomeworkStatus | string;
   submissionNote?: string;
   allowedSubmissionTypes?: ('pdf' | 'image' | 'text')[];
   googleDriveUrl?: string; // ลิงก์ Google Drive โจทย์การบ้าน
@@ -106,6 +113,13 @@ export interface Homework {
   };
   maxScore?: number;
   submissions?: HomeworkSubmission[];
+  // --- New Full-Loop Fields ---
+  submissionUrl?: string;      // Student's answer link (Google Drive / Image / Doc)
+  submittedAt?: string;        // ISO timestamp when submitted
+  earnedScore?: number;        // Actual score given by teacher
+  teacherFeedback?: string;    // Encouraging feedback ("พี่สอนน้อง" tone)
+  solutionUrl?: string;        // Handwritten solution link unlocked after submission/grading
+  gradedAt?: string;           // ISO timestamp when graded
 }
 
 export interface LessonAttachment {
@@ -235,4 +249,24 @@ export interface CourseMaterial {
   fileData?: string; // Optional embedded data URL
   isProtected?: boolean;
   embeddedPages?: MaterialPage[];
+}
+
+export type PaymentStatus = 'pending_review' | 'verified' | 'rejected';
+
+export interface PaymentRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  courseId?: string;
+  courseName?: string;
+  amount: number;
+  hoursPurchased?: number;
+  transferDate: string;        // YYYY-MM-DD
+  transferTime: string;        // HH:mm
+  slipLast4Digits?: string;    // Optional ref or last 4 digits of account/slip
+  slipDriveUrl?: string;       // Optional link to slip image
+  note?: string;
+  status: PaymentStatus;
+  createdAt: string;
+  verifiedAt?: string;
 }

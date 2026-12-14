@@ -59,11 +59,42 @@
         "studentId": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
+        "attachmentUrl": { "type": "string" },
         "dueDate": { "type": "string" },
-        "status": { "type": "string" },
-        "maxScore": { "type": "number" }
+        "status": { "type": "string", "enum": ["pending", "submitted", "graded", "revision_needed"] },
+        "maxScore": { "type": "number" },
+        "submissionUrl": { "type": "string" },
+        "submissionNote": { "type": "string" },
+        "submittedAt": { "type": "string" },
+        "earnedScore": { "type": "number" },
+        "teacherFeedback": { "type": "string" },
+        "solutionUrl": { "type": "string" },
+        "gradedAt": { "type": "string" }
       },
       "required": ["id", "courseId", "title", "dueDate"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "PromptPay transfer notification and verification status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseName": { "type": "string" },
+        "amount": { "type": "number" },
+        "hoursPurchased": { "type": "number" },
+        "transferDate": { "type": "string" },
+        "transferTime": { "type": "string" },
+        "slipLast4Digits": { "type": "string" },
+        "slipDriveUrl": { "type": "string" },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending_review", "verified", "rejected"] },
+        "createdAt": { "type": "string" },
+        "verifiedAt": { "type": "string" }
+      },
+      "required": ["id", "studentId", "studentName", "amount", "transferDate", "transferTime", "status", "createdAt"]
     },
     "CourseMaterial": {
       "title": "CourseMaterial",
@@ -103,6 +134,10 @@
     "/materials/{materialId}": {
       "schema": "CourseMaterial",
       "description": "Study materials and PDFs"
+    },
+    "/payments/{paymentId}": {
+      "schema": "PaymentRecord",
+      "description": "PromptPay payment notifications and teacher verifications"
     }
   }
 }

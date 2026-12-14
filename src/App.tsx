@@ -3,23 +3,56 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { useUrlNavigation } from './lib/useUrlNavigation';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
-import { AdminDashboard } from './components/admin/AdminDashboard';
 import { LessonLoggerModal } from './components/admin/LessonLoggerModal';
-import { AdminContentSuite } from './components/admin/AdminContentSuite';
-import { StudentManager } from './components/admin/StudentManager';
-import { StudentDashboard } from './components/student/StudentDashboard';
-import { CourseLearningHub } from './components/learning/CourseLearningHub';
-import { SchedulePlannerView } from './components/schedule/SchedulePlannerView';
-import { HomeworkSuite } from './components/homework/HomeworkSuite';
 import { LoginView } from './components/auth/LoginView';
 import { MaxUpLogo } from './components/brand/MaxUpLogo';
+import { PumpkinMascot } from './components/brand/PumpkinMascot';
 import { Lesson } from './types';
 import { Shield } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const AdminContentSuite = lazy(() =>
+  import('./components/admin/AdminContentSuite').then((m) => ({ default: m.AdminContentSuite }))
+);
+const StudentManager = lazy(() =>
+  import('./components/admin/StudentManager').then((m) => ({ default: m.StudentManager }))
+);
+const StudentDashboard = lazy(() =>
+  import('./components/student/StudentDashboard').then((m) => ({ default: m.StudentDashboard }))
+);
+const CourseLearningHub = lazy(() =>
+  import('./components/learning/CourseLearningHub').then((m) => ({ default: m.CourseLearningHub }))
+);
+const SchedulePlannerView = lazy(() =>
+  import('./components/schedule/SchedulePlannerView').then((m) => ({ default: m.SchedulePlannerView }))
+);
+const HomeworkSuite = lazy(() =>
+  import('./components/homework/HomeworkSuite').then((m) => ({ default: m.HomeworkSuite }))
+);
+
+const VALID_VIEWS = [
+  'overview',
+  'learning-hub',
+  'schedule',
+  'admin-suite',
+  'students',
+  'home',
+  'my-lessons',
+  'my-syllabus',
+  'my-materials',
+  'my-videos',
+  'my-homework',
+] as const;
+
+type AppView = (typeof VALID_VIEWS)[number];
 
 const MainContent: React.FC = () => {
   const {
@@ -29,10 +62,18 @@ const MainContent: React.FC = () => {
   } = useApp();
   const { tx } = useLanguage();
 
-  const [currentTab, setCurrentTab] = useState<string>(() => {
-    if (currentUserRole === 'admin') return 'overview';
-    return 'home';
-  });
+  const defaultView: AppView = currentUserRole === 'admin' ? 'overview' : 'home';
+  const { activeView: currentTab, navigate } = useUrlNavigation<AppView>(defaultView, VALID_VIEWS);
+
+  const setCurrentTab = useCallback(
+    (nextTab: string) => {
+      if ((VALID_VIEWS as readonly string[]).includes(nextTab)) {
+        navigate(nextTab as AppView);
+      }
+    },
+    [navigate]
+  );
+
   const [isLessonModalOpen, setIsLessonModalOpen] = useState(false);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [selectedPlanIdForModal, setSelectedPlanIdForModal] = useState<string | null>(null);
@@ -44,20 +85,20 @@ const MainContent: React.FC = () => {
     if (isLoggedIn) {
       if (currentUserRole === 'admin') {
         if (currentTab === 'home' || currentTab === 'my-lessons' || !currentTab) {
-          setCurrentTab('overview');
+          navigate('overview', {}, true);
         }
       } else {
         if (currentTab === 'overview' || currentTab === 'admin-suite' || currentTab === 'students' || !currentTab) {
-          setCurrentTab('home');
+          navigate('home', {}, true);
         }
       }
     }
-  }, [isLoggedIn, currentUserRole]);
+  }, [isLoggedIn, currentUserRole, currentTab, navigate]);
 
   const handleLoginSuccess = () => {
     setShowLoginModal(false);
-    const targetTab = currentUserRole === 'admin' ? 'overview' : 'home';
-    setCurrentTab(targetTab);
+    const targetTab: AppView = currentUserRole === 'admin' ? 'overview' : 'home';
+    navigate(targetTab, {}, true);
   };
 
   if (!isLoggedIn || showLoginModal) {
@@ -111,35 +152,46 @@ const MainContent: React.FC = () => {
 
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {currentUserRole === 'admin' ? (
-          <>
-            {currentTab === 'overview' && (
-              <AdminDashboard
-                onOpenLessonModal={handleOpenAddLesson}
-                onEditLesson={handleOpenEditLesson}
-                onNavigateToSyllabus={() => setCurrentTab('learning-hub')}
-                onNavigateToStudents={() => setCurrentTab('students')}
-                onNavigateToSchedule={() => setCurrentTab('schedule')}
-              />
-            )}
-            {currentTab === 'learning-hub' && <CourseLearningHub />}
-            {currentTab === 'schedule' && <SchedulePlannerView />}
-            {currentTab === 'admin-suite' && <AdminContentSuite />}
-            {currentTab === 'students' && <StudentManager />}
-          </>
-        ) : (
-          <>
-            {(currentTab === 'home' || currentTab === 'my-lessons') && (
-              <StudentDashboard currentTab={currentTab} setCurrentTab={setCurrentTab} />
-            )}
-            {currentTab === 'schedule' && <SchedulePlannerView />}
-            {currentTab === 'learning-hub' && <CourseLearningHub initialSubTab="syllabus" />}
-            {currentTab === 'my-syllabus' && <CourseLearningHub initialSubTab="syllabus" />}
-            {currentTab === 'my-materials' && <CourseLearningHub initialSubTab="materials" />}
-            {currentTab === 'my-videos' && <CourseLearningHub initialSubTab="videos" />}
-            {currentTab === 'my-homework' && <HomeworkSuite />}
-          </>
-        )}
+        <Suspense
+          fallback={
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-12 flex flex-col items-center justify-center gap-3 shadow-2xs">
+              <PumpkinMascot pose="thinking" size="md" />
+              <span className="text-xs font-medium text-slate-500">
+                {tx('กำลังโหลดหน้าต่าง...', 'Loading view...')}
+              </span>
+            </div>
+          }
+        >
+          {currentUserRole === 'admin' ? (
+            <>
+              {currentTab === 'overview' && (
+                <AdminDashboard
+                  onOpenLessonModal={handleOpenAddLesson}
+                  onEditLesson={handleOpenEditLesson}
+                  onNavigateToSyllabus={() => setCurrentTab('learning-hub')}
+                  onNavigateToStudents={() => setCurrentTab('students')}
+                  onNavigateToSchedule={() => setCurrentTab('schedule')}
+                />
+              )}
+              {currentTab === 'learning-hub' && <CourseLearningHub />}
+              {currentTab === 'schedule' && <SchedulePlannerView />}
+              {currentTab === 'admin-suite' && <AdminContentSuite />}
+              {currentTab === 'students' && <StudentManager />}
+            </>
+          ) : (
+            <>
+              {(currentTab === 'home' || currentTab === 'my-lessons') && (
+                <StudentDashboard currentTab={currentTab} setCurrentTab={setCurrentTab} />
+              )}
+              {currentTab === 'schedule' && <SchedulePlannerView />}
+              {currentTab === 'learning-hub' && <CourseLearningHub initialSubTab="syllabus" />}
+              {currentTab === 'my-syllabus' && <CourseLearningHub initialSubTab="syllabus" />}
+              {currentTab === 'my-materials' && <CourseLearningHub initialSubTab="materials" />}
+              {currentTab === 'my-videos' && <CourseLearningHub initialSubTab="videos" />}
+              {currentTab === 'my-homework' && <HomeworkSuite />}
+            </>
+          )}
+        </Suspense>
       </main>
 
       {/* Lesson Logger / Editor Modal */}

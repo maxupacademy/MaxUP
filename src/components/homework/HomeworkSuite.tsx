@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Homework, HomeworkSubmission } from '../../types';
+import { parseGoogleDriveLink } from '../../lib/contentGuards';
+import { PumpkinMascot } from '../brand/PumpkinMascot';
 import {
   ClipboardList,
   Plus,
@@ -21,6 +23,10 @@ import {
   Check,
   Eye,
   FileCheck,
+  Link2,
+  ExternalLink,
+  MessageSquare,
+  BookOpen,
 } from 'lucide-react';
 
 export const HomeworkSuite: React.FC = () => {
@@ -37,6 +43,8 @@ export const HomeworkSuite: React.FC = () => {
     deleteHomework,
     submitHomework,
     gradeHomeworkSubmission,
+    submitHomeworkLink,
+    gradeHomework,
   } = useApp();
   const { tx } = useLanguage();
 
@@ -44,10 +52,14 @@ export const HomeworkSuite: React.FC = () => {
     currentUserRole === 'admin' ? 'admin_grading' : 'student_list'
   );
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'submitted' | 'graded'>('all');
+  const [adminGradingFilter, setAdminGradingFilter] = useState<'all' | 'submitted' | 'pending' | 'graded'>('all');
 
   // Submit Modal state (Student)
   const [selectedHwToSubmit, setSelectedHwToSubmit] = useState<Homework | null>(null);
-  const [submissionMethod, setSubmissionMethod] = useState<'text' | 'image' | 'pdf'>('text');
+  const [submissionMethod, setSubmissionMethod] = useState<'link' | 'text' | 'image' | 'pdf'>('link');
+  const [submissionUrl, setSubmissionUrl] = useState('');
+  const [submissionNote, setSubmissionNote] = useState('');
+  const [isSubmittingLink, setIsSubmittingLink] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState('');
   const [attachedFileData, setAttachedFileData] = useState<string | undefined>(undefined);
   const [attachedFileName, setAttachedFileName] = useState('');
@@ -57,6 +69,7 @@ export const HomeworkSuite: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  const [newAttachmentUrl, setNewAttachmentUrl] = useState('');
   const [newDueDate, setNewDueDate] = useState('2026-10-25');
   const [newMaxScore, setNewMaxScore] = useState(10);
   const [newAllowedTypes, setNewAllowedTypes] = useState<('pdf' | 'image' | 'text')[]>([
@@ -65,7 +78,15 @@ export const HomeworkSuite: React.FC = () => {
     'text',
   ]);
 
-  // Grading Modal state (Admin)
+  // Inline / Drawer Grading state (Admin)
+  const [inlineGradingHwId, setInlineGradingHwId] = useState<string | null>(null);
+  const [inlineEarnedScore, setInlineEarnedScore] = useState<number>(10);
+  const [inlineTeacherFeedback, setInlineTeacherFeedback] = useState<string>('');
+  const [inlineGradeStatus, setInlineGradeStatus] = useState<'graded' | 'revision_needed'>('graded');
+  const [inlineSolutionUrl, setInlineSolutionUrl] = useState<string>('');
+  const [isSavingInlineGrade, setIsSavingInlineGrade] = useState(false);
+
+  // Grading Modal state (Admin legacy submissions)
   const [selectedSubmissionToGrade, setSelectedSubmissionToGrade] = useState<{
     hw: Homework;
     submission: HomeworkSubmission;
@@ -142,9 +163,26 @@ export const HomeworkSuite: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmitHomework = (e: React.FormEvent) => {
+  const handleSubmitHomework = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedHwToSubmit) return;
+
+    if (submissionMethod === 'link') {
+      if (!submissionUrl.trim()) return;
+      setIsSubmittingLink(true);
+      try {
+        await submitHomeworkLink(selectedHwToSubmit.id, {
+          submissionUrl: submissionUrl.trim(),
+          submissionNote: submissionNote.trim(),
+        });
+        setSelectedHwToSubmit(null);
+        setSubmissionUrl('');
+        setSubmissionNote('');
+      } finally {
+        setIsSubmittingLink(false);
+      }
+      return;
+    }
 
     submitHomework({
       homeworkId: selectedHwToSubmit.id,
@@ -175,6 +213,8 @@ export const HomeworkSuite: React.FC = () => {
       studentId: 'all',
       title: newTitle.trim(),
       description: newDesc.trim() || 'ให้นักเรียนทำโจทย์และส่งวิธีคิดอย่างละเอียด',
+      attachmentUrl: newAttachmentUrl.trim() || undefined,
+      googleDriveUrl: newAttachmentUrl.trim() || undefined,
       dueDate: newDueDate,
       maxScore: Number(newMaxScore) || 10,
       allowedSubmissionTypes: newAllowedTypes,
@@ -183,6 +223,31 @@ export const HomeworkSuite: React.FC = () => {
     setIsCreateModalOpen(false);
     setNewTitle('');
     setNewDesc('');
+    setNewAttachmentUrl('');
+  };
+
+  const handleOpenInlineGrading = (hw: Homework) => {
+    setInlineGradingHwId(hw.id);
+    setInlineEarnedScore(hw.earnedScore ?? hw.maxScore ?? 10);
+    setInlineTeacherFeedback(hw.teacherFeedback || '');
+    setInlineGradeStatus(hw.status === 'revision_needed' ? 'revision_needed' : 'graded');
+    setInlineSolutionUrl(hw.solutionUrl || '');
+  };
+
+  const handleSaveInlineGrade = async (e: React.FormEvent, hw: Homework) => {
+    e.preventDefault();
+    setIsSavingInlineGrade(true);
+    try {
+      await gradeHomework(hw.id, {
+        earnedScore: Number(inlineEarnedScore),
+        teacherFeedback: inlineTeacherFeedback.trim() || 'ตรวจเรียบร้อยครับ เก่งมาก!',
+        status: inlineGradeStatus,
+        solutionUrl: inlineSolutionUrl.trim() || undefined,
+      });
+      setInlineGradingHwId(null);
+    } finally {
+      setIsSavingInlineGrade(false);
+    }
   };
 
   const handleSaveGrading = (e: React.FormEvent) => {
@@ -312,93 +377,330 @@ export const HomeworkSuite: React.FC = () => {
       {/* ADMIN VIEW: SUBMISSIONS GRADING ROSTER */}
       {currentUserRole === 'admin' && activeTab === 'admin_grading' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Award className="w-5 h-5 text-blue-900" />
-              <span>งานที่นักเรียนส่งเข้ามา ({allSubmissions.length} รายการ)</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-[#001B48] flex items-center gap-2">
+              <Award className="w-5 h-5 text-[#0B48A1]" />
+              <span>ตรวจการบ้านนักเรียน ({homeworks.length} รายการ)</span>
             </h2>
+
+            {/* Filter Tabs */}
+            <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar">
+              {[
+                { key: 'all', label: `ทั้งหมด (${homeworks.length})` },
+                {
+                  key: 'submitted',
+                  label: `รอตรวจ (Submitted) (${homeworks.filter((h) => h.status === 'submitted' || (h.submissions || []).some((s) => s.status === 'submitted')).length})`,
+                },
+                {
+                  key: 'pending',
+                  label: `ยังไม่ส่ง (${homeworks.filter((h) => h.status === 'pending' && !(h.submissions && h.submissions.length > 0)).length})`,
+                },
+                {
+                  key: 'graded',
+                  label: `ตรวจแล้ว (${homeworks.filter((h) => h.status === 'graded' || (h.submissions || []).some((s) => s.status === 'graded')).length})`,
+                },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setAdminGradingFilter(tab.key as typeof adminGradingFilter)}
+                  className={`px-3 py-1 text-xs rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    adminGradingFilter === tab.key
+                      ? 'bg-[#0B48A1] text-white font-semibold'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {allSubmissions.length === 0 ? (
-            <div className="bg-white rounded-2xl p-12 text-center border border-dashed border-slate-300 space-y-2">
-              <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
-              <div className="text-sm font-bold text-slate-700">ยังไม่มีงานที่นักเรียนส่งเข้ามา</div>
-              <p className="text-xs text-slate-500">เมื่อนักเรียนส่งการบ้าน งานจะปรากฏที่นี่เพื่อให้ติวเตอร์ตรวจและให้คะแนน</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {allSubmissions.map(({ hw, sub }) => (
-                <div
-                  key={sub.id}
-                  className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs space-y-3.5 hover:shadow-xs transition-all flex flex-col justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-[11px] text-blue-900 font-bold bg-blue-50 px-2 py-0.5 rounded-md inline-block">
-                          {sub.studentName}
-                        </div>
-                        <h3 className="font-bold text-slate-900 text-sm mt-1">{hw.title}</h3>
-                      </div>
-                      <span
-                        className={`text-xs px-2.5 py-0.5 rounded-md font-semibold whitespace-nowrap ${
-                          sub.status === 'graded'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border border-amber-200'
-                        }`}
-                      >
-                        {sub.status === 'graded' ? `✓ ตรวจแล้ว (${sub.score}/${sub.maxScore || 10})` : '⏳ รอตรวจ'}
-                      </span>
-                    </div>
+          {(() => {
+            const filteredAdminHomeworks = homeworks.filter((hw) => {
+              const hasSubmittedSub = (hw.submissions || []).some((s) => s.status === 'submitted');
+              const hasGradedSub = (hw.submissions || []).some((s) => s.status === 'graded');
+              if (adminGradingFilter === 'submitted') return hw.status === 'submitted' || hasSubmittedSub;
+              if (adminGradingFilter === 'pending') return hw.status === 'pending' && !hasSubmittedSub && !hasGradedSub;
+              if (adminGradingFilter === 'graded') return hw.status === 'graded' || hasGradedSub;
+              return true;
+            });
 
-                    {/* Submission content preview */}
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
-                        <span>
-                          ประเภทงาน: {sub.submissionType === 'text' ? '✍️ พิมพ์คำตอบและสมการ' : sub.submissionType === 'pdf' ? '📄 เอกสาร PDF' : '🖼️ รูปภาพ'}
-                        </span>
-                        <span className="font-mono text-[10px]">
-                          {new Date(sub.submittedAt).toLocaleDateString('th-TH')}
-                        </span>
-                      </div>
-
-                      {sub.textAnswer && (
-                        <p className="line-clamp-3 font-mono text-[11px] whitespace-pre-wrap bg-white p-2 rounded border border-slate-200 mt-1">
-                          {sub.textAnswer}
-                        </p>
-                      )}
-
-                      {sub.fileName && (
-                        <div className="flex items-center gap-1.5 text-blue-900 font-medium text-[11px] mt-1">
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>{sub.fileName}</span>
-                          <span className="text-slate-400">({sub.fileSize || 'ไฟล์แนบ'})</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Feedback if graded */}
-                    {sub.feedback && (
-                      <div className="p-2.5 bg-emerald-50/70 rounded-xl border border-emerald-200 text-xs text-emerald-900">
-                        <strong>คำแนะนำที่ให้ไว้:</strong> {sub.feedback}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
-                    <button
-                      onClick={() => {
-                        setSelectedSubmissionToGrade({ hw, submission: sub });
-                        setGradeScore(sub.score || hw.maxScore || 10);
-                        setGradeFeedback(sub.feedback || '');
-                      }}
-                      className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs transition-all cursor-pointer"
-                    >
-                      {sub.status === 'graded' ? 'แก้ไขคะแนน/คำแนะนำ' : 'ตรวจและให้คะแนน'}
-                    </button>
-                  </div>
+            if (filteredAdminHomeworks.length === 0 && allSubmissions.length === 0) {
+              return (
+                <div className="bg-white rounded-2xl p-12 text-center border border-dashed border-slate-300 space-y-2">
+                  <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
+                  <div className="text-sm font-bold text-slate-700">ยังไม่มีรายการการบ้านในหมวดนี้</div>
+                  <p className="text-xs text-slate-500">เมื่อนักเรียนส่งการบ้าน งานจะปรากฏที่นี่เพื่อให้ติวเตอร์ตรวจและให้คะแนน</p>
                 </div>
-              ))}
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredAdminHomeworks.map((hw) => {
+                  const isInlineOpen = inlineGradingHwId === hw.id;
+                  const courseName = courses.find((c) => c.id === hw.courseId)?.name || hw.courseId;
+                  const isGraded = hw.status === 'graded';
+                  const isSubmitted = hw.status === 'submitted';
+                  const isRevision = hw.status === 'revision_needed';
+
+                  return (
+                    <div
+                      key={hw.id}
+                      className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-3.5 hover:shadow-xs transition-all flex flex-col justify-between"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-[11px] text-[#0B48A1] font-semibold bg-blue-50 px-2 py-0.5 rounded-md inline-block">
+                              {courseName}
+                            </div>
+                            <h3 className="font-bold text-[#001B48] text-sm mt-1">{hw.title}</h3>
+                          </div>
+                          <span
+                            className={`text-xs px-2.5 py-0.5 rounded-md font-semibold whitespace-nowrap ${
+                              isGraded
+                                ? 'bg-[#FF7A00]/10 text-[#FF7A00] border border-[#FF7A00]/25'
+                                : isSubmitted
+                                ? 'bg-blue-50 text-[#0B48A1] border border-blue-200'
+                                : isRevision
+                                ? 'bg-amber-400/15 text-amber-800 border border-amber-400/40'
+                                : 'bg-slate-100 text-slate-600 border border-slate-200'
+                            }`}
+                          >
+                            {isGraded
+                              ? `ตรวจแล้ว (${hw.earnedScore ?? 0}/${hw.maxScore || 10})`
+                              : isSubmitted
+                              ? 'รอตรวจ (Submitted)'
+                              : isRevision
+                              ? 'ขอให้แก้ไขเพิ่ม'
+                              : 'ยังไม่ส่ง'}
+                          </span>
+                        </div>
+
+                        {hw.submissionUrl && (
+                          <div className="p-3 bg-[#F8FAFC] rounded-xl border border-slate-200 text-xs space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[#001B48] flex items-center gap-1.5">
+                                <Link2 className="w-3.5 h-3.5 text-[#0B48A1]" />
+                                ลิงก์งานที่นักเรียนส่ง
+                              </span>
+                              {hw.submittedAt && (
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  {new Date(hw.submittedAt).toLocaleDateString('th-TH')}
+                                </span>
+                              )}
+                            </div>
+                            <a
+                              href={hw.submissionUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-[#0B48A1] hover:underline font-medium break-all"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                              <span>{hw.submissionUrl}</span>
+                            </a>
+                            {hw.submissionNote && (
+                              <p className="text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-slate-200">
+                                หมายเหตุจากนักเรียน: {hw.submissionNote}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {hw.teacherFeedback && (
+                          <div className="p-2.5 bg-amber-400/15 rounded-xl border border-amber-400/40 text-xs text-slate-800">
+                            <strong className="text-[#001B48]">คำแนะนำที่ให้ไว้:</strong> {hw.teacherFeedback}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Inline Grading Drawer/Panel */}
+                      {isInlineOpen ? (
+                        <form
+                          onSubmit={(e) => handleSaveInlineGrade(e, hw)}
+                          className="pt-3 border-t border-slate-200 space-y-3 bg-[#F8FAFC] p-3.5 rounded-xl text-xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[#001B48]">ตรวจให้คะแนน</span>
+                            <button
+                              type="button"
+                              onClick={() => setInlineGradingHwId(null)}
+                              className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block font-semibold text-slate-700 mb-1">
+                                คะแนนที่ได้ (เต็ม {hw.maxScore || 10})
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={hw.maxScore || 10}
+                                step="0.5"
+                                required
+                                value={inlineEarnedScore}
+                                onChange={(e) => setInlineEarnedScore(Number(e.target.value))}
+                                className="w-full border border-slate-300 rounded-lg p-2 text-xs font-mono font-bold bg-white focus:ring-1 focus:ring-[#0B48A1]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-semibold text-slate-700 mb-1">สถานะผลตรวจ</label>
+                              <select
+                                value={inlineGradeStatus}
+                                onChange={(e) => setInlineGradeStatus(e.target.value as 'graded' | 'revision_needed')}
+                                className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:ring-1 focus:ring-[#0B48A1]"
+                              >
+                                <option value="graded">ผ่าน / ตรวจแล้ว</option>
+                                <option value="revision_needed">ขอให้แก้ไขเพิ่ม</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">
+                              คำแนะนำจากครูพี่ Max
+                            </label>
+                            <textarea
+                              rows={2}
+                              required
+                              placeholder="เช่น ทำได้ดีมากครับ อย่าลืมเช็กหน่วยท้ายข้อ 3 นะครับ..."
+                              value={inlineTeacherFeedback}
+                              onChange={(e) => setInlineTeacherFeedback(e.target.value)}
+                              className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:ring-1 focus:ring-[#0B48A1]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-slate-700 mb-1">
+                              ลิงก์เฉลยลายมือ (ไม่บังคับ - ปลดล็อกหลังตรวจ)
+                            </label>
+                            <input
+                              type="url"
+                              placeholder="https://drive.google.com/file/d/..."
+                              value={inlineSolutionUrl}
+                              onChange={(e) => setInlineSolutionUrl(e.target.value)}
+                              className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white focus:ring-1 focus:ring-[#0B48A1]"
+                            />
+                          </div>
+
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setInlineGradingHwId(null)}
+                              className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={isSavingInlineGrade}
+                              className="px-4 py-1.5 text-xs font-semibold bg-[#FF7A00] hover:bg-[#F55D00] text-white rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              {isSavingInlineGrade ? 'กำลังบันทึก...' : 'บันทึกผลตรวจ'}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-500 font-mono">กำหนดส่ง: {hw.dueDate}</span>
+                          <button
+                            onClick={() => handleOpenInlineGrading(hw)}
+                            className="px-4 py-1.5 text-xs font-semibold text-white bg-[#0B48A1] hover:bg-[#001B48] rounded-xl shadow-xs transition-all cursor-pointer"
+                          >
+                            {isGraded ? 'แก้ไขผลตรวจ' : 'ตรวจให้คะแนน'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Legacy Submissions Roster (if any) */}
+          {allSubmissions.length > 0 && (
+            <div className="space-y-3 pt-4 border-t border-slate-200">
+              <h3 className="text-sm font-bold text-[#001B48]">
+                งานที่ส่งผ่านแบบฟอร์มไฟล์/ข้อความ ({allSubmissions.length} รายการ)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {allSubmissions.map(({ hw, sub }) => (
+                  <div
+                    key={sub.id}
+                    className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs space-y-3.5 hover:shadow-xs transition-all flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[11px] text-[#0B48A1] font-bold bg-blue-50 px-2 py-0.5 rounded-md inline-block">
+                            {sub.studentName}
+                          </div>
+                          <h3 className="font-bold text-slate-900 text-sm mt-1">{hw.title}</h3>
+                        </div>
+                        <span
+                          className={`text-xs px-2.5 py-0.5 rounded-md font-semibold whitespace-nowrap ${
+                            sub.status === 'graded'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}
+                        >
+                          {sub.status === 'graded' ? `ตรวจแล้ว (${sub.score}/${sub.maxScore || 10})` : 'รอตรวจ'}
+                        </span>
+                      </div>
+
+                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
+                        <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
+                          <span>
+                            ประเภทงาน: {sub.submissionType === 'text' ? 'พิมพ์คำตอบและสมการ' : sub.submissionType === 'pdf' ? 'เอกสาร PDF' : 'รูปภาพ'}
+                          </span>
+                          <span className="font-mono text-[10px]">
+                            {new Date(sub.submittedAt).toLocaleDateString('th-TH')}
+                          </span>
+                        </div>
+
+                        {sub.textAnswer && (
+                          <p className="line-clamp-3 font-mono text-[11px] whitespace-pre-wrap bg-white p-2 rounded border border-slate-200 mt-1">
+                            {sub.textAnswer}
+                          </p>
+                        )}
+
+                        {sub.fileName && (
+                          <div className="flex items-center gap-1.5 text-[#0B48A1] font-medium text-[11px] mt-1">
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>{sub.fileName}</span>
+                            <span className="text-slate-400">({sub.fileSize || 'ไฟล์แนบ'})</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {sub.feedback && (
+                        <div className="p-2.5 bg-emerald-50/70 rounded-xl border border-emerald-200 text-xs text-emerald-900">
+                          <strong>คำแนะนำที่ให้ไว้:</strong> {sub.feedback}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                      <button
+                        onClick={() => {
+                          setSelectedSubmissionToGrade({ hw, submission: sub });
+                          setGradeScore(sub.score || hw.maxScore || 10);
+                          setGradeFeedback(sub.feedback || '');
+                        }}
+                        className="px-4 py-1.5 text-xs font-semibold text-white bg-[#0B48A1] hover:bg-[#001B48] rounded-xl shadow-xs transition-all cursor-pointer"
+                      >
+                        {sub.status === 'graded' ? 'แก้ไขคะแนน/คำแนะนำ' : 'ตรวจและให้คะแนน'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -408,12 +710,12 @@ export const HomeworkSuite: React.FC = () => {
       {(currentUserRole === 'student' || activeTab === 'admin_list') && (
         <div className="space-y-4">
           {/* Status filter bar */}
-          <div className="flex items-center justify-between bg-white p-3 rounded-2xl border border-amber-900/10 shadow-2xs">
+          <div className="flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button
                 onClick={() => setFilterStatus('all')}
                 className={`px-3 py-1 text-xs rounded-xl font-medium transition-colors cursor-pointer ${
-                  filterStatus === 'all' ? 'bg-blue-900 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
+                  filterStatus === 'all' ? 'bg-[#0B48A1] text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 ทั้งหมด ({courseHomeworks.length})
@@ -421,76 +723,170 @@ export const HomeworkSuite: React.FC = () => {
               <button
                 onClick={() => setFilterStatus('pending')}
                 className={`px-3 py-1 text-xs rounded-xl font-medium transition-colors cursor-pointer ${
-                  filterStatus === 'pending' ? 'bg-amber-600 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
+                  filterStatus === 'pending' ? 'bg-[#FF7A00] text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                รอส่ง ({courseHomeworks.filter((h) => !h.submissions?.some((s) => s.studentId === currentStudentId)).length})
+                รอส่ง ({courseHomeworks.filter((h) => !h.submissions?.some((s) => s.studentId === currentStudentId) && h.status !== 'submitted' && h.status !== 'graded').length})
               </button>
               <button
                 onClick={() => setFilterStatus('submitted')}
                 className={`px-3 py-1 text-xs rounded-xl font-medium transition-colors cursor-pointer ${
-                  filterStatus === 'submitted' ? 'bg-blue-600 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
+                  filterStatus === 'submitted' ? 'bg-[#0B48A1] text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                ส่งแล้ว ({courseHomeworks.filter((h) => h.submissions?.some((s) => s.studentId === currentStudentId)).length})
+                ส่งแล้ว ({courseHomeworks.filter((h) => h.submissions?.some((s) => s.studentId === currentStudentId) || h.status === 'submitted').length})
+              </button>
+              <button
+                onClick={() => setFilterStatus('graded')}
+                className={`px-3 py-1 text-xs rounded-xl font-medium transition-colors cursor-pointer ${
+                  filterStatus === 'graded' ? 'bg-emerald-700 text-white font-bold' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                ตรวจแล้ว ({courseHomeworks.filter((h) => h.status === 'graded' || h.submissions?.some((s) => s.studentId === currentStudentId && s.status === 'graded')).length})
               </button>
             </div>
           </div>
 
+          {/* All-Done Mascot Celebration for Student */}
+          {currentUserRole === 'student' &&
+            courseHomeworks.length > 0 &&
+            courseHomeworks.every(
+              (h) =>
+                h.status === 'submitted' ||
+                h.status === 'graded' ||
+                Boolean(h.submissions?.some((s) => s.studentId === currentStudentId))
+            ) && (
+              <div className="bg-amber-400/15 border border-amber-400/40 rounded-2xl p-4 flex items-center gap-4">
+                <PumpkinMascot pose="happy" size="sm" />
+                <div className="space-y-0.5">
+                  <div className="text-sm font-bold text-[#001B48]">
+                    เก่งมากครับ! ส่งการบ้านครบทุกชิ้นแล้ว
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    น้องสามารถกดดูเฉลยหรืออ่านคำแนะนำจากครูพี่ Max ได้ในการ์ดด้านล่างเลยนะครับ
+                  </p>
+                </div>
+              </div>
+            )}
+
           {/* Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {courseHomeworks.map((hw) => {
+            {courseHomeworks
+              .filter((hw) => {
+                const mySub = (hw.submissions || []).find((s) => s.studentId === currentStudentId);
+                const isGraded = hw.status === 'graded' || mySub?.status === 'graded';
+                const isSubmitted = Boolean(mySub) || hw.status === 'submitted' || isGraded;
+                if (filterStatus === 'pending') return !isSubmitted;
+                if (filterStatus === 'submitted') return isSubmitted && !isGraded;
+                if (filterStatus === 'graded') return isGraded;
+                return true;
+              })
+              .map((hw) => {
               const mySub = (hw.submissions || []).find((s) => s.studentId === currentStudentId);
-              const isSubmitted = Boolean(mySub);
-              const isGraded = mySub?.status === 'graded';
+              const isGraded = hw.status === 'graded' || mySub?.status === 'graded';
+              const isRevisionNeeded = hw.status === 'revision_needed';
+              const isSubmitted = Boolean(mySub) || hw.status === 'submitted' || isGraded;
+              const problemUrl = hw.attachmentUrl || hw.googleDriveUrl;
+              const displayEarnedScore = hw.earnedScore ?? mySub?.score;
+              const displayFeedback = hw.teacherFeedback || mySub?.feedback;
 
               return (
                 <div
                   key={hw.id}
-                  className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs space-y-3.5 hover:shadow-xs transition-all flex flex-col justify-between"
+                  className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-3.5 hover:shadow-xs transition-all flex flex-col justify-between"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-2 py-0.5 rounded-md">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#0B48A1] bg-blue-50 px-2 py-0.5 rounded-md">
                           {activeCourse.name}
                         </span>
-                        <h3 className="font-bold text-slate-900 text-sm mt-1">{hw.title}</h3>
+                        <h3 className="font-bold text-[#001B48] text-sm mt-1">{hw.title}</h3>
                       </div>
 
-                      <span
-                        className={`text-xs px-2.5 py-0.5 rounded-md font-semibold whitespace-nowrap ${
-                          isGraded
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      {isGraded ? (
+                        <span className="text-xs px-2.5 py-1 rounded-lg font-bold whitespace-nowrap bg-[#FF7A00]/10 text-[#FF7A00] border border-[#FF7A00]/25 tabular-nums">
+                          คะแนน {displayEarnedScore ?? 0}/{hw.maxScore || 10}
+                        </span>
+                      ) : (
+                        <span
+                          className={`text-xs px-2.5 py-0.5 rounded-md font-semibold whitespace-nowrap ${
+                            isRevisionNeeded
+                              ? 'bg-amber-400/15 text-amber-800 border border-amber-400/40'
+                              : isSubmitted
+                              ? 'bg-blue-50 text-[#0B48A1] border border-blue-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                        >
+                          {isRevisionNeeded
+                            ? 'ขอให้แก้ไขเพิ่ม'
                             : isSubmitted
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : 'bg-amber-50 text-amber-800 border border-amber-200'
-                        }`}
-                      >
-                        {isGraded
-                          ? `✓ ตรวจแล้ว (${mySub?.score}/${mySub?.maxScore || 10})`
-                          : isSubmitted
-                          ? 'ส่งแล้ว (รอตรวจ)'
-                          : 'ยังไม่ส่ง'}
-                      </span>
+                            ? 'ส่งแล้ว (รอตรวจ)'
+                            : 'ยังไม่ส่ง'}
+                        </span>
+                      )}
                     </div>
 
-                    <p className="text-xs text-slate-600 leading-relaxed bg-[#FFFDF7] p-3 rounded-xl border border-amber-100 whitespace-pre-wrap">
+                    <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] p-3 rounded-xl border border-slate-200/80 whitespace-pre-wrap">
                       {hw.description}
                     </p>
+
+                    {problemUrl && (
+                      <a
+                        href={problemUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B48A1] hover:underline bg-blue-50/70 px-3 py-1.5 rounded-lg border border-blue-100"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>เปิดดูเอกสารโจทย์การบ้าน (Google Drive)</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
 
                     <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
                       <span className="flex items-center gap-1 font-mono text-[11px] text-amber-800">
                         <Clock className="w-3.5 h-3.5" />
                         <span>กำหนดส่ง: {hw.dueDate}</span>
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 tabular-nums">
                         คะแนนเต็ม: <strong>{hw.maxScore || 10}</strong> คะแนน
                       </span>
                     </div>
 
-                    {/* If student submitted, show submission summary & teacher remarks */}
-                    {isSubmitted && mySub && (
+                    {/* Link-based submission summary */}
+                    {hw.submissionUrl && (
+                      <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 text-xs space-y-1.5">
+                        <div className="font-bold text-[#001B48] flex items-center justify-between">
+                          <span className="flex items-center gap-1.5">
+                            <Link2 className="w-3.5 h-3.5 text-[#0B48A1]" />
+                            ลิงก์งานที่ส่งแล้ว
+                          </span>
+                          {hw.submittedAt && (
+                            <span className="text-[10px] text-[#0B48A1]">
+                              {new Date(hw.submittedAt).toLocaleDateString('th-TH')}
+                            </span>
+                          )}
+                        </div>
+                        <a
+                          href={hw.submissionUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#0B48A1] hover:underline break-all"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span>{hw.submissionUrl}</span>
+                        </a>
+                        {hw.submissionNote && (
+                          <div className="text-[11px] text-slate-600 bg-white p-2 rounded border border-blue-100">
+                            โน้ตถึงครู: {hw.submissionNote}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Legacy submission summary */}
+                    {!hw.submissionUrl && isSubmitted && mySub && (
                       <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 text-xs space-y-1.5">
                         <div className="font-bold text-blue-950 flex items-center justify-between">
                           <span>งานที่คุณส่ง:</span>
@@ -509,13 +905,32 @@ export const HomeworkSuite: React.FC = () => {
                             <span>ไฟล์: {mySub.fileName}</span>
                           </div>
                         )}
-                        {isGraded && mySub.feedback && (
-                          <div className="mt-2 pt-2 border-t border-blue-100 text-emerald-900 bg-emerald-50/70 p-2 rounded-lg">
-                            <strong className="block text-emerald-950">คำแนะนำจากครูพี่แม็ก:</strong>
-                            {mySub.feedback}
-                          </div>
-                        )}
                       </div>
+                    )}
+
+                    {/* Teacher Feedback Callout (Sunshine Amber) */}
+                    {displayFeedback && (
+                      <div className="p-3 rounded-xl bg-amber-400/15 border border-amber-400/40 text-xs text-slate-800 space-y-1">
+                        <div className="font-bold text-[#001B48] flex items-center gap-1.5">
+                          <MessageSquare className="w-3.5 h-3.5 text-[#FF7A00]" />
+                          <span>คำแนะนำจากครูพี่ Max</span>
+                        </div>
+                        <p className="leading-relaxed">{displayFeedback}</p>
+                      </div>
+                    )}
+
+                    {/* Unlocked Solution Link */}
+                    {isGraded && hw.solutionUrl && (
+                      <a
+                        href={hw.solutionUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#001B48] text-white text-xs font-semibold hover:bg-[#0B48A1] transition-colors"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-[#FBBF24]" />
+                        <span>เปิดดูเฉลยละเอียดจากครูพี่ Max</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
                     )}
                   </div>
 
@@ -531,14 +946,26 @@ export const HomeworkSuite: React.FC = () => {
                     ) : (
                       <div className="w-full flex justify-end">
                         <button
-                          onClick={() => setSelectedHwToSubmit(hw)}
-                          className={`px-4 py-2 text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer ${
-                            isSubmitted
+                          onClick={() => {
+                            setSelectedHwToSubmit(hw);
+                            setSubmissionMethod('link');
+                            setSubmissionUrl(hw.submissionUrl || '');
+                            setSubmissionNote(hw.submissionNote || '');
+                          }}
+                          className={`px-4 py-2 text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 ${
+                            isSubmitted && !isRevisionNeeded
                               ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                              : 'bg-blue-900 hover:bg-blue-800 text-white'
+                              : 'bg-[#FF7A00] hover:bg-[#F55D00] text-white'
                           }`}
                         >
-                          {isSubmitted ? 'ส่งงานใหม่อีกครั้ง' : '✍️ ส่งการบ้าน'}
+                          <Link2 className="w-3.5 h-3.5" />
+                          <span>
+                            {isRevisionNeeded
+                              ? 'ส่งงานแก้ไขใหม่'
+                              : isSubmitted
+                              ? 'แก้ไขลิงก์ที่ส่ง'
+                              : 'ส่งการบ้าน / แนบลิงก์งาน'}
+                          </span>
                         </button>
                       </div>
                     )}
@@ -575,46 +1002,104 @@ export const HomeworkSuite: React.FC = () => {
               {selectedHwToSubmit.description}
             </div>
 
-            {/* Submission Channel Tabs (PDF, Image, Text/Math) */}
-            <div className="flex items-center gap-1.5 border-b border-slate-200 pb-2">
+            {/* Submission Channel Tabs (Drive Link, Text/Math, Image, PDF) */}
+            <div className="flex items-center gap-1.5 border-b border-slate-200 pb-2 overflow-x-auto no-scrollbar">
               <button
                 type="button"
-                onClick={() => setSubmissionMethod('text')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
-                  submissionMethod === 'text'
-                    ? 'bg-blue-900 text-white shadow-2xs'
+                onClick={() => setSubmissionMethod('link')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
+                  submissionMethod === 'link'
+                    ? 'bg-[#0B48A1] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                <span>✍️ พิมพ์ข้อความ & สมการ</span>
+                <Link2 className="w-3.5 h-3.5" />
+                <span>แนบลิงก์ Google Drive</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubmissionMethod('text')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
+                  submissionMethod === 'text'
+                    ? 'bg-[#0B48A1] text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <span>พิมพ์ข้อความ & สมการ</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSubmissionMethod('image')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
                   submissionMethod === 'image'
-                    ? 'bg-blue-900 text-white shadow-2xs'
+                    ? 'bg-[#0B48A1] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
-                <span>🖼️ ส่งรูปภาพสมุด</span>
+                <span>ส่งรูปภาพสมุด</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSubmissionMethod('pdf')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
                   submissionMethod === 'pdf'
-                    ? 'bg-blue-900 text-white shadow-2xs'
+                    ? 'bg-[#0B48A1] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>📄 ส่งไฟล์ PDF</span>
+                <span>ส่งไฟล์ PDF</span>
               </button>
             </div>
 
             <form onSubmit={handleSubmitHomework} className="space-y-4 text-xs">
+              {/* Method 0: Google Drive / Link Submission */}
+              {submissionMethod === 'link' && (() => {
+                const driveCheck = parseGoogleDriveLink(submissionUrl);
+                return (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        วางลิงก์ไฟล์งาน / Google Drive / รูปภาพ *
+                      </label>
+                      <input
+                        type="url"
+                        required
+                        value={submissionUrl}
+                        onChange={(e) => setSubmissionUrl(e.target.value)}
+                        placeholder="https://drive.google.com/file/d/..."
+                        className="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#0B48A1] bg-white"
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-amber-400/15 border border-amber-400/40 text-xs text-slate-700 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-[#FF7A00] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-semibold text-[#001B48]">
+                          อย่าลืมตั้งค่าแชร์ไฟล์เป็น &apos;ทุกคนที่มีลิงก์ดูได้&apos; นะครับน้อง
+                        </div>
+                        {submissionUrl.trim() && driveCheck.warningMessage && (
+                          <div className="text-[11px] text-amber-800 mt-1">{driveCheck.warningMessage}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        โน้ตหรือคำถามถึงครูพี่ Max (ไม่บังคับ)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={submissionNote}
+                        onChange={(e) => setSubmissionNote(e.target.value)}
+                        placeholder="เช่น ข้อ 3 ไม่แน่ใจวิธีตั้งสมการครับ ฝากพี่แม็กเช็กให้หน่อยนะครับ..."
+                        className="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#0B48A1] bg-white"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
               {/* Method 1: Typed text with formula toolbar */}
               {submissionMethod === 'text' && (
                 <div className="space-y-2">
@@ -722,10 +1207,11 @@ export const HomeworkSuite: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs transition-all cursor-pointer active:scale-98"
+                  disabled={isSubmittingLink}
+                  className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#FF7A00] hover:bg-[#F55D00] rounded-xl shadow-xs transition-all cursor-pointer active:scale-98 disabled:opacity-50"
                 >
-                  <Send className="w-3.5 h-3.5 text-amber-300" />
-                  <span>ยืนยันการส่งการบ้าน</span>
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{isSubmittingLink ? 'กำลังส่ง...' : 'ยืนยันการส่งการบ้าน'}</span>
                 </button>
               </div>
             </form>
@@ -806,6 +1292,19 @@ export const HomeworkSuite: React.FC = () => {
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   className="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  ลิงก์เอกสารโจทย์ Google Drive (ไม่บังคับ):
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://drive.google.com/file/d/..."
+                  value={newAttachmentUrl}
+                  onChange={(e) => setNewAttachmentUrl(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:ring-1 focus:ring-[#0B48A1]"
                 />
               </div>
 

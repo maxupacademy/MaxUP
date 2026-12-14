@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { StudySchedulePlan } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { generatePromptPayQrDataUrl } from '../../lib/promptpay';
+import { PumpkinMascot } from '../brand/PumpkinMascot';
 import {
   X,
   CreditCard,
@@ -36,6 +37,7 @@ export const PromptPayPaymentModal: React.FC<PromptPayPaymentModalProps> = ({
     courses,
     submitSchedulePaymentSlip,
     confirmSchedulePayment,
+    submitPaymentRecord,
     teacherPromptPay,
   } = useApp();
 
@@ -46,6 +48,36 @@ export const PromptPayPaymentModal: React.FC<PromptPayPaymentModalProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // 2-Step Payment Notification Flow for Students
+  const [paymentStep, setPaymentStep] = useState<'scan' | 'confirm' | 'success'>('scan');
+  const [transferDate, setTransferDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [transferTime, setTransferTime] = useState<string>(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
+  const [slipLast4Digits, setSlipLast4Digits] = useState<string>('');
+  const [slipDriveUrl, setSlipDriveUrl] = useState<string>('');
+
+  // ESC key handler
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPaymentStep('scan');
+      setFeedbackMsg(null);
+      setTransferDate(new Date().toISOString().slice(0, 10));
+      const now = new Date();
+      setTransferTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+    }
+  }, [isOpen]);
 
   const student = students.find((s) => s.id === plan.studentId);
   const course = courses.find((c) => c.id === plan.courseId);
@@ -113,25 +145,40 @@ export const PromptPayPaymentModal: React.FC<PromptPayPaymentModalProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleStudentSubmitSlip = (e: React.FormEvent) => {
+  const handleStudentSubmitSlip = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slipFileBase64) {
-      setFeedbackMsg({ type: 'error', text: 'กรุณาเลือกรูปภาพสลิปการโอนเงินก่อนกดยืนยัน' });
-      return;
-    }
-
     setIsSubmitting(true);
     try {
-      submitSchedulePaymentSlip(plan.id, slipFileBase64, slipNote.trim());
+      await submitPaymentRecord({
+        studentId: currentUser?.id || plan.studentId || 'student',
+        studentName: currentUser?.nickname || student?.nickname || 'นักเรียน',
+        courseId: plan.courseId,
+        courseName: course?.name || plan.title,
+        amount: amount || 0,
+        hoursPurchased: plan.durationHours,
+        transferDate,
+        transferTime,
+        slipLast4Digits: slipLast4Digits.trim() || undefined,
+        slipDriveUrl: slipDriveUrl.trim() || undefined,
+        note: slipNote.trim() || undefined,
+      });
+
+      if (slipFileBase64) {
+        submitSchedulePaymentSlip(
+          plan.id,
+          slipFileBase64,
+          slipNote.trim() || `โอนวันที่ ${transferDate} เวลา ${transferTime}`
+        );
+      }
+
+      setPaymentStep('success');
       setFeedbackMsg({
         type: 'success',
-        text: 'แนบสลิปเรียบร้อยแล้ว! อยู่ระหว่างรอคุณครู Max ตรวจสอบและกดยืนยันยอดเงิน',
+        text: 'ส่งแจ้งยอดโอนเรียบร้อยแล้ว! อยู่ระหว่างรอครูพี่ Max ตรวจสอบและกดยืนยัน',
       });
-      setTimeout(() => {
-        setIsSubmitting(false);
-      }, 500);
     } catch {
-      setFeedbackMsg({ type: 'error', text: 'เกิดข้อผิดพลาดในการบันทึกสลิป กรุณาลองใหม่อีกครั้ง' });
+      setFeedbackMsg({ type: 'error', text: 'เกิดข้อผิดพลาดในการบันทึกแจ้งโอน กรุณาลองใหม่อีกครั้ง' });
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -361,8 +408,19 @@ export const PromptPayPaymentModal: React.FC<PromptPayPaymentModalProps> = ({
                 <div className="text-[11px] text-slate-500 space-y-1">
                   <p>1. เปิดแอปธนาคารใดก็ได้ แล้วเลือกเมนู "สแกน QR"</p>
                   <p>2. บันทึกรูป QR Code นี้ หรือสแกนเพื่อโอนเงินตามยอดที่ระบุ</p>
-                  <p>3. เมื่อโอนแล้ว ให้อัปโหลดรูปสลิปด้านล่างเพื่อให้คุณครู Max ยืนยัน</p>
+                  <p>3. เมื่อโอนแล้ว กดปุ่มแจ้งโอนเงินด้านล่างเพื่อบันทึกเวลาโอนให้ครูพี่ Max</p>
                 </div>
+
+                {currentUserRole === 'student' && !isPaid && paymentStep === 'scan' && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentStep('confirm')}
+                    className="w-full py-2.5 px-4 bg-[#FF7A00] hover:bg-[#F55D00] text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>สแกนโอนเรียบร้อยแล้ว → แจ้งโอนเงิน</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -460,20 +518,86 @@ export const PromptPayPaymentModal: React.FC<PromptPayPaymentModalProps> = ({
               </div>
             )}
 
-            {/* Student Upload Form */}
-            {currentUserRole === 'student' && !isPaid && (
+            {/* Student 2-Step Confirmation Form & Success State */}
+            {currentUserRole === 'student' && !isPaid && paymentStep === 'success' && (
+              <div className="p-5 bg-emerald-50/80 rounded-2xl border border-emerald-200 text-center space-y-2.5">
+                <div className="flex justify-center">
+                  <PumpkinMascot pose="happy" size="sm" />
+                </div>
+                <h5 className="text-sm font-bold text-[#001B48]">
+                  บันทึกแจ้งยอดโอนให้ครูพี่ Max เรียบร้อยแล้ว!
+                </h5>
+                <p className="text-xs text-slate-600">
+                  ผู้ปกครองและน้องไม่ต้องส่งสลิปซ้ำในแชทนะครับ ระบบบันทึกเวลาโอน ({transferDate} · {transferTime} น.) ไว้ในระบบแล้ว
+                </p>
+              </div>
+            )}
+
+            {currentUserRole === 'student' && !isPaid && paymentStep === 'confirm' && (
               <form onSubmit={handleStudentSubmitSlip} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      วันที่โอนเงิน *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={transferDate}
+                      onChange={(e) => setTransferDate(e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0B48A1]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      เวลาที่โอนเงิน (HH:mm) *
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={transferTime}
+                      onChange={(e) => setTransferTime(e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0B48A1]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      เลขท้าย 4 หลักของบัญชี/อ้างอิง (ไม่บังคับ)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={12}
+                      value={slipLast4Digits}
+                      onChange={(e) => setSlipLast4Digits(e.target.value)}
+                      placeholder="เช่น 1234"
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0B48A1]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      ลิงก์สลิป Google Drive (ไม่บังคับ)
+                    </label>
+                    <input
+                      type="url"
+                      value={slipDriveUrl}
+                      onChange={(e) => setSlipDriveUrl(e.target.value)}
+                      placeholder="https://drive.google.com/..."
+                      className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0B48A1]"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {hasUploadedSlip ? 'ต้องการเปลี่ยนหรือแนบสลิปใหม่:' : 'แนบรูปสลิปการโอนเงิน *'}
+                    แนบรูปสลิปการโอนเงิน (ไม่บังคับ)
                   </label>
-                  <label className="border-2 border-dashed border-amber-300 hover:border-blue-500 bg-amber-50/20 hover:bg-blue-50/20 rounded-2xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all text-center">
-                    <Upload className="w-6 h-6 text-amber-700 mb-1.5" />
+                  <label className="border-2 border-dashed border-amber-300 hover:border-[#0B48A1] bg-amber-50/20 hover:bg-blue-50/20 rounded-2xl p-3.5 flex flex-col items-center justify-center cursor-pointer transition-all text-center">
+                    <Upload className="w-5 h-5 text-amber-700 mb-1" />
                     <span className="text-xs font-bold text-slate-800">
-                      คลิกเพื่อเลือกรูปภาพสลิป หรือลากไฟล์มาวางที่นี่
-                    </span>
-                    <span className="text-[11px] text-slate-500 mt-0.5">
-                      รองรับไฟล์ JPG, PNG, WebP
+                      {slipFileBase64 ? '✓ เลือกรูปสลิปแล้ว (คลิกเพื่อเปลี่ยน)' : 'คลิกเพื่อเลือกรูปภาพสลิป (ถ้าต้องการ)'}
                     </span>
                     <input
                       type="file"
@@ -486,25 +610,32 @@ export const PromptPayPaymentModal: React.FC<PromptPayPaymentModalProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    ข้อความเพิ่มเติม / เวลาที่โอน (Optional)
+                    หมายเหตุเพิ่มเติม (ไม่บังคับ)
                   </label>
                   <input
                     type="text"
                     value={slipNote}
                     onChange={(e) => setSlipNote(e.target.value)}
-                    placeholder="เช่น โอนเวลา 15:30 น. ผ่านธนาคารกสิกรไทย"
-                    className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                    placeholder="เช่น โอนจากบัญชีคุณแม่ ผ่านธนาคารกสิกรไทย"
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0B48A1]"
                   />
                 </div>
 
-                <div className="pt-2 flex justify-end">
+                <div className="pt-2 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentStep('scan')}
+                    className="px-3.5 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    ← กลับไปหน้า QR
+                  </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || !slipFileBase64}
-                    className="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                    disabled={isSubmitting}
+                    className="px-5 py-2.5 bg-[#0B48A1] hover:bg-[#001B48] disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                    <span>{isSubmitting ? 'กำลังส่งข้อมูล...' : 'ยืนยันแนบสลิปให้คุณครูตรวจ'}</span>
+                    <CheckCircle2 className="w-4 h-4 text-[#FBBF24]" />
+                    <span>{isSubmitting ? 'กำลังส่งข้อมูล...' : 'ส่งแจ้งยอดโอนให้ครูพี่ Max'}</span>
                   </button>
                 </div>
               </form>

@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Course, Topic, Subtopic, VideoLesson, CourseMaterial } from '../../types';
 import { HomeworkSuite } from '../homework/HomeworkSuite';
+import { parseGoogleDriveLink } from '../../lib/contentGuards';
 import {
   Settings,
   BookOpen,
@@ -1181,8 +1182,16 @@ export const AdminContentSuite: React.FC = () => {
                   onChange={(e) => setMatDriveUrl(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-mono"
                 />
+                {matDriveUrl.trim() && (() => {
+                  const info = parseGoogleDriveLink(matDriveUrl);
+                  return (
+                    <p className={`text-[11px] mt-1 ${info.warningMessage ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {info.warningMessage || 'ลิงก์ Google Drive ถูกต้อง (อย่าลืมเปิดสิทธิ์ Anyone with the link can view)'}
+                    </p>
+                  );
+                })()}
                 <p className="text-[11px] text-slate-500 mt-1">
-                  💡 แปะลิงก์ Google Drive เพื่อให้นักเรียนเปิดดูได้ทันที และไม่เปลืองพื้นที่จัดเก็บฐานข้อมูล
+                  แปะลิงก์ Google Drive เพื่อให้นักเรียนเปิดดูได้ทันที และไม่เปลืองพื้นที่จัดเก็บฐานข้อมูล
                 </p>
               </div>
 

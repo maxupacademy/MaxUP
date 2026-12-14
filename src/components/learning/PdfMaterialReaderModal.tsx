@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CourseMaterial } from '../../types';
+import { parseGoogleDriveLink } from '../../lib/contentGuards';
 import {
   X,
   ChevronLeft,
@@ -15,6 +16,7 @@ import {
   Moon,
   FileText,
   AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 
 interface PdfMaterialReaderModalProps {
@@ -31,7 +33,18 @@ export const PdfMaterialReaderModal: React.FC<PdfMaterialReaderModalProps> = ({
   const [paperTheme, setPaperTheme] = useState<'paper' | 'white' | 'dark'>('paper');
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  useEffect(() => {
+    if (!material) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [material, onClose]);
+
   if (!material) return null;
+
+  const driveInfo = material.driveUrl ? parseGoogleDriveLink(material.driveUrl) : null;
 
   const pages = material.embeddedPages || [
     {
@@ -90,9 +103,21 @@ export const PdfMaterialReaderModal: React.FC<PdfMaterialReaderModalProps> = ({
             </div>
           </div>
 
-          {/* Controls: Zoom, Theme, Fullscreen, Close */}
+          {/* Controls: Drive Fallback, Zoom, Theme, Fullscreen, Close */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {!isUploadedPdf && (
+            {driveInfo?.directOpenUrl && (
+              <a
+                href={driveInfo.directOpenUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF7A00] hover:bg-[#F55D00] text-white text-xs font-semibold transition-colors shrink-0"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">เปิดไฟล์ในแท็บใหม่ / แอป Drive</span>
+                <span className="sm:hidden">เปิด Drive</span>
+              </a>
+            )}
+            {!isUploadedPdf && !driveInfo?.embedPreviewUrl && (
               <>
                 <div className="hidden sm:flex items-center bg-slate-800/80 rounded-xl p-0.5 border border-slate-700 text-xs">
                   <button
@@ -182,6 +207,15 @@ export const PdfMaterialReaderModal: React.FC<PdfMaterialReaderModalProps> = ({
                 src={`${material.fileData}#toolbar=0`}
                 className="w-full h-full border-0"
                 title={material.title}
+              />
+            </div>
+          ) : driveInfo?.embedPreviewUrl ? (
+            <div className="w-full h-full min-h-[540px] bg-white rounded-xl shadow-lg overflow-hidden">
+              <iframe
+                src={driveInfo.embedPreviewUrl}
+                className="w-full h-full border-0"
+                title={material.title}
+                allow="autoplay"
               />
             </div>
           ) : (

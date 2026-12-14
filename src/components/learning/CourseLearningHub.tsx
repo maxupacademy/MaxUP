@@ -1,10 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { SyllabusManager } from '../admin/SyllabusManager';
+import { PumpkinMascot } from '../brand/PumpkinMascot';
 import { VideoLibraryView } from '../video/VideoLibraryView';
 import { CourseMaterialsView } from './CourseMaterialsView';
 import { HomeworkSuite } from '../homework/HomeworkSuite';
+
+const SyllabusManager = lazy(() =>
+  import('../admin/SyllabusManager').then((m) => ({ default: m.SyllabusManager }))
+);
 import { motion } from 'motion/react';
 import {
   BookOpen,
@@ -304,12 +308,19 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
           </p>
         </div>
       ) : (
-        <>
+        <Suspense
+          fallback={
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-10 flex flex-col items-center justify-center gap-3">
+              <PumpkinMascot pose="thinking" size="sm" />
+              <span className="text-xs font-medium text-slate-500">กำลังโหลดสารบัญบทเรียน...</span>
+            </div>
+          }
+        >
           {currentSubTab === 'syllabus' && <SyllabusManager />}
           {currentSubTab === 'videos' && <VideoLibraryView />}
           {currentSubTab === 'materials' && <CourseMaterialsView />}
           {currentSubTab === 'homework' && <HomeworkSuite />}
-        </>
+        </Suspense>
       )}
     </div>
   );

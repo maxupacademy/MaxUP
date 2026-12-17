@@ -74,7 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const tabs = currentUserRole === 'admin' ? adminTabs : studentTabs;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FDFBF7] border-b border-stone-200/80">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Brand Logo & Mascot */}
         <div
@@ -82,13 +82,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex items-center gap-2 shrink-0 cursor-pointer group"
         >
           <MaxUpLogo size="sm" showSubtitle={false} />
-          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0B3B8C] bg-stone-100 px-2.5 py-0.5 rounded-md border border-stone-200/80">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0B48A1] bg-slate-100 px-2.5 py-0.5 rounded-md border border-slate-200/80">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FF7A00]" />
             Academy
           </span>
           {/* Mini Pumpkin Mascot Avatar */}
           <div
-            className="w-7 h-7 rounded-full overflow-hidden border border-stone-200 shrink-0"
+            className="w-7 h-7 rounded-full overflow-hidden border border-slate-200 shrink-0"
             style={{
               backgroundImage: 'url(/mascot/pumpkin_poses.png)',
               backgroundSize: '200% 200%',
@@ -99,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Center: Quiet Navigation Tabs */}
-        <nav className="hidden md:flex items-center gap-1 p-1 bg-stone-100/90 border border-stone-200/80 rounded-xl shrink-0">
+        <nav className="hidden md:flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl shrink-0">
           {tabs.map((tab) => {
             const isActive =
               currentTab === tab.id ||
@@ -111,19 +111,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={tab.id}
                 onClick={() => setCurrentTab(tab.id)}
                 className={`relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                  isActive ? 'text-white' : 'text-stone-600 hover:text-stone-900'
+                  isActive ? 'text-white' : 'text-slate-600 hover:text-[#001B48]'
                 }`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="navbar-active-pill"
-                    className="absolute inset-0 bg-[#1F1B16] rounded-lg"
+                    className="absolute inset-0 bg-[#001B48] rounded-lg"
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   />
                 )}
                 <Icon
                   className={`relative z-10 w-4 h-4 ${
-                    isActive ? 'text-amber-400' : 'text-stone-500'
+                    isActive ? 'text-amber-400' : 'text-slate-500'
                   }`}
                   strokeWidth={1.5}
                 />
@@ -140,8 +140,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right: Course Switcher, Language Switcher, Action & User Profile */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Quick Course Selector (Filtered for Students) */}
-          {(() => {
+          {/* Quick Course Selector (Hidden on CourseLearningHub where its own course switcher lives) */}
+          {!['learning-hub', 'my-syllabus', 'my-materials', 'my-videos'].includes(currentTab) && (() => {
             const visibleCourses = currentUserRole === 'admin'
               ? courses
               : courses.filter(
@@ -157,7 +157,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <select
                   value={activeCourseId}
                   onChange={(e) => setActiveCourseId(e.target.value)}
-                  className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 py-1.5 pl-2.5 pr-6 rounded-xl focus:ring-2 focus:ring-amber-500/40 focus:outline-none cursor-pointer max-w-[160px] truncate transition-colors"
+                  className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 py-1.5 pl-2.5 pr-6 rounded-xl focus:ring-2 focus:ring-[#0B48A1]/30 focus:outline-none cursor-pointer max-w-[160px] truncate transition-colors"
                   title={tx('เลือกคอร์สเรียน', 'Select Course')}
                 >
                   {visibleCourses.map((c) => (
@@ -174,14 +174,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {currentUserRole === 'admin' && (
             <button
               onClick={() => onOpenLessonModal()}
-              className="relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F1B16] bg-amber-400 hover:bg-amber-300 active:scale-[0.98] transition-colors rounded-lg whitespace-nowrap cursor-pointer shrink-0"
+              className="relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#FF7A00] hover:bg-[#F55D00] active:scale-[0.98] transition-colors rounded-xl whitespace-nowrap cursor-pointer shrink-0"
               title={tx('ลงตารางสอนล่วงหน้า หรือ บันทึกคาบที่สอนแล้ว', 'Schedule Ahead or Log Lesson')}
             >
-              <PlusCircle className="w-4 h-4 text-[#1F1B16]" strokeWidth={1.5} />
+              <PlusCircle className="w-4 h-4 text-white" strokeWidth={1.5} />
               <span>{tx('เพิ่มคาบสอน', 'Add session')}</span>
               {pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
                 <span
-                  className="ml-0.5 min-w-[18px] h-[18px] px-1 bg-red-600 text-white text-[10px] font-medium tabular-nums rounded-md flex items-center justify-center"
+                  className="ml-0.5 min-w-[18px] h-[18px] px-1 bg-[#001B48] text-white text-[10px] font-medium tabular-nums rounded-md flex items-center justify-center"
                   title={tx(`${pendingSchedulePlans.length} คาบรอคุณครูกดยืนยัน`, `${pendingSchedulePlans.length} completed sessions awaiting confirmation`)}
                 >
                   {pendingSchedulePlans.length}

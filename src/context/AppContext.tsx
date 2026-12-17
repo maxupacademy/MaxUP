@@ -268,7 +268,8 @@ interface AppContextType {
   ) => void;
   completeSchedulePlanAndLogLesson: (
     planId: string,
-    customData?: Partial<Lesson>
+    customData?: Partial<Lesson>,
+    planOverride?: StudySchedulePlan
   ) => void;
   submitSchedulePaymentSlip: (
     planId: string,
@@ -2131,9 +2132,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // If added directly with status === 'completed' (e.g. past class / already taught)
     if (newPlan.status === 'completed') {
-      setTimeout(() => {
-        completeSchedulePlanAndLogLesson(newId);
-      }, 50);
+      completeSchedulePlanAndLogLesson(newId, undefined, newPlan);
     }
   };
 
@@ -2153,6 +2152,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           endTime: plan.endTime,
           durationMinutes: Math.round((plan.durationHours || 2) * 60),
           studentId: plan.studentId !== 'all' ? plan.studentId : existingLesson.studentId,
+          studentIds: plan.studentIds && plan.studentIds.length > 0 ? plan.studentIds : existingLesson.studentIds,
+          groupId: plan.groupId || existingLesson.groupId,
           subjectId: plan.courseId,
           subtopicIds: plan.plannedSubtopicIds || existingLesson.subtopicIds,
           contentDetail: plan.plannedContentDescription || existingLesson.contentDetail,
@@ -2164,7 +2165,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           schedulePlanId: plan.id,
         });
       } else {
-        completeSchedulePlanAndLogLesson(plan.id);
+        completeSchedulePlanAndLogLesson(plan.id, undefined, plan);
       }
     } else if (plan.status === 'upcoming') {
       const linkedLesson = lessons.find(
@@ -2202,9 +2203,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const completeSchedulePlanAndLogLesson = (
     planId: string,
-    customData?: Partial<Lesson>
+    customData?: Partial<Lesson>,
+    planOverride?: StudySchedulePlan
   ) => {
-    const plan = schedulePlans.find((p) => p.id === planId);
+    const plan = planOverride || schedulePlans.find((p) => p.id === planId);
     if (!plan) return;
 
     // 1. Identify target students (supports multiple students & groups)

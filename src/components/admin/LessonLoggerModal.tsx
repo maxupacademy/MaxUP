@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { Lesson, Homework } from '../../types';
+import { Lesson, Homework, StudySchedulePlan } from '../../types';
 import { StudentGroupSelector } from '../common/StudentGroupSelector';
 import { HierarchicalTopicSelector } from '../common/HierarchicalTopicSelector';
 import { parseGoogleDriveLink, formatSafePreviewText } from '../../lib/contentGuards';
@@ -17,8 +17,9 @@ import {
   AlertCircle,
   FileText,
   Users,
-  CheckCircle2,
-  Sparkles,
+  PenTool,
+  CreditCard,
+  ChevronDown,
 } from 'lucide-react';
 import { MathText } from '../ui/MathText';
 
@@ -26,15 +27,28 @@ interface LessonLoggerModalProps {
   isOpen: boolean;
   onClose: () => void;
   editLesson?: Lesson | null;
+  editPlan?: StudySchedulePlan | null;
   initialPlanId?: string | null;
+  initialDate?: string | null;
   initialSessionType?: 'completed' | 'upcoming';
 }
+
+const detectSmartSessionMode = (dateStr: string, endTimeStr: string): 'completed' | 'upcoming' => {
+  try {
+    const dt = new Date(`${dateStr}T${endTimeStr || '19:00'}:00`);
+    return dt.getTime() > Date.now() ? 'upcoming' : 'completed';
+  } catch {
+    return 'completed';
+  }
+};
 
 export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   isOpen,
   onClose,
   editLesson,
+  editPlan,
   initialPlanId,
+  initialDate,
   initialSessionType,
 }) => {
   const {
@@ -49,11 +63,15 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
     schedulePlans,
     toggleSchedulePlanStatus,
     addSchedulePlan,
+    updateSchedulePlan,
     addLessonsBatch,
+    teacherPromptPay,
+    setTeacherPromptPay,
   } = useApp();
   const { tx } = useLanguage();
 
   const [sessionType, setSessionType] = useState<'completed' | 'upcoming'>('completed');
+  const [userOverrodeMode, setUserOverrodeMode] = useState<boolean>(false);
   const [studentId, setStudentId] = useState<string>('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | undefined>(undefined);
@@ -73,6 +91,12 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   const [hwTitle, setHwTitle] = useState<string>('');
   const [hwDescription, setHwDescription] = useState<string>('');
   const [hwDueDate, setHwDueDate] = useState<string>('');
+  const [showPaymentSection, setShowPaymentSection] = useState<boolean>(false);
+  const [enablePayment, setEnablePayment] = useState<boolean>(false);
+  const [priceAmount, setPriceAmount] = useState<string>('500');
+  const [promptPayNumber, setPromptPayNumber] = useState<string>(teacherPromptPay?.number || '');
+  const [promptPayAccountName, setPromptPayAccountName] = useState<string>(teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
+  const [promptPayQrUrl, setPromptPayQrUrl] = useState<string>(teacherPromptPay?.qrUrl || '');
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedSchedulePlanId, setSelectedSchedulePlanId] = useState<string>('');
 
@@ -138,6 +162,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   // Synchronize initial selections
   useEffect(() => {
     if (isOpen) {
+      setUserOverrodeMode(false);
       if (editLesson) {
         setSessionType('completed');
         setStudentId(editLesson.studentId);
@@ -169,19 +194,65 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
         } else {
           setHasHomework(false);
         }
+        setShowPaymentSection(false);
+        setEnablePayment(false);
+      } else if (editPlan) {
+        setSessionType(editPlan.status === 'completed' ? 'completed' : 'upcoming');
+        setSelectedSchedulePlanId(editPlan.id);
+        if (editPlan.studentIds && editPlan.studentIds.length > 0) {
+          setSelectedStudentIds(editPlan.studentIds);
+          setStudentId(editPlan.studentIds[0]);
+        } else if (editPlan.studentId && editPlan.studentId !== 'all') {
+          setSelectedStudentIds([editPlan.studentId]);
+          setStudentId(editPlan.studentId);
+        } else if (students.length > 0) {
+          setSelectedStudentIds([students[0].id]);
+          setStudentId(students[0].id);
+        }
+        setSelectedGroupId(editPlan.groupId);
+        setSelectedSubjectId(editPlan.courseId || activeSubjectId || courses[0]?.id || '');
+        setLessonDate(editPlan.date || new Date().toISOString().split('T')[0]);
+        setStartTime(editPlan.startTime || '17:00');
+        setEndTime(editPlan.endTime || '19:00');
+        setSelectedSubtopicIds(editPlan.plannedSubtopicIds || []);
+        const planText = editPlan.plannedContentDescription || editPlan.title || '';
+        setContentDetail(planText);
+        setTeacherNote(planText);
+        setScore(editPlan.score ?? 5);
+        setScoreScale(editPlan.scoreScale || '1-5');
+        setGoogleDriveUrl(editPlan.googleDriveUrl || '');
+        setHandwrittenSolutionUrl(editPlan.handwrittenSolutionUrl || '');
+        if (editPlan.homework) {
+          setHasHomework(true);
+          setHwTitle(editPlan.homework.title);
+          setHwDescription(editPlan.homework.description);
+          setHwDueDate(editPlan.homework.dueDate);
+        } else {
+          setHasHomework(false);
+        }
+        const hasPay = Boolean(editPlan.priceAmount && editPlan.priceAmount > 0);
+        setEnablePayment(hasPay);
+        setShowPaymentSection(hasPay);
+        setPriceAmount(editPlan.priceAmount ? String(editPlan.priceAmount) : '500');
+        setPromptPayNumber(editPlan.promptPayNumber || teacherPromptPay?.number || '');
+        setPromptPayAccountName(editPlan.promptPayAccountName || teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
+        setPromptPayQrUrl(editPlan.promptPayQrUrl || teacherPromptPay?.qrUrl || '');
       } else if (initialPlanId) {
         setSessionType(initialSessionType || 'completed');
         handleSelectSchedulePlan(initialPlanId);
+        setShowPaymentSection(false);
+        setEnablePayment(false);
       } else {
         // Default new session (Unified Smart Schedule & Log)
+        setSelectedSchedulePlanId('');
         if (students.length > 0 && (!selectedStudentIds || selectedStudentIds.length === 0)) {
           setStudentId(students[0].id);
           setSelectedStudentIds([students[0].id]);
         }
         const defaultCourseId = activeSubjectId || courses[0]?.id || '';
         setSelectedSubjectId(defaultCourseId);
-        const todayStr = new Date().toISOString().split('T')[0];
-        setLessonDate(todayStr);
+        const dateToUse = initialDate || new Date().toISOString().split('T')[0];
+        setLessonDate(dateToUse);
         setStartTime('17:00');
         setEndTime('19:00');
         setSelectedSubtopicIds([]);
@@ -197,22 +268,23 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
         const nextWeek = new Date();
         nextWeek.setDate(nextWeek.getDate() + 5);
         setHwDueDate(nextWeek.toISOString().split('T')[0]);
+        setShowPaymentSection(false);
+        setEnablePayment(false);
+        setPriceAmount('500');
+        setPromptPayNumber(teacherPromptPay?.number || '');
+        setPromptPayAccountName(teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
+        setPromptPayQrUrl(teacherPromptPay?.qrUrl || '');
 
         if (initialSessionType) {
           setSessionType(initialSessionType);
         } else {
-          try {
-            const planTime = new Date(`${todayStr}T17:00:00`);
-            setSessionType(planTime.getTime() > Date.now() ? 'upcoming' : 'completed');
-          } catch {
-            setSessionType('completed');
-          }
+          setSessionType(detectSmartSessionMode(dateToUse, '19:00'));
         }
       }
       setErrorMessage('');
       setMobileStep(1);
     }
-  }, [isOpen, editLesson, initialPlanId, initialSessionType, students, courses, activeSubjectId]);
+  }, [isOpen, editLesson, editPlan, initialPlanId, initialDate, initialSessionType, students, courses, activeSubjectId]);
 
   if (!isOpen) return null;
 
@@ -312,9 +384,47 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
     }
 
     const finalNote = contentDetail.trim();
+    const durationHours = durationMinutes > 0 ? parseFloat((durationMinutes / 60).toFixed(1)) : 2.0;
+    const parsedAmount = enablePayment && Number(priceAmount) > 0 ? Number(priceAmount) : undefined;
+    if (enablePayment && promptPayNumber.trim()) {
+      setTeacherPromptPay({
+        number: promptPayNumber.trim(),
+        name: promptPayAccountName.trim() || 'อาจารย์แม็ก (MaxUp)',
+        qrUrl: promptPayQrUrl.trim() || undefined,
+      });
+    }
+
+    if (editPlan) {
+      updateSchedulePlan({
+        ...editPlan,
+        courseId: finalCourseId,
+        studentId: finalStudentId,
+        studentIds: targetStudentIds,
+        groupId: selectedGroupId,
+        title: formatSafePreviewText(finalNote.split('\n')[0], 60) || editPlan.title,
+        date: lessonDate,
+        startTime,
+        endTime,
+        durationHours,
+        plannedSubtopicIds: selectedSubtopicIds,
+        plannedContentDescription: finalNote,
+        googleDriveUrl: googleDriveUrl.trim() || undefined,
+        handwrittenSolutionUrl: handwrittenSolutionUrl.trim() || undefined,
+        score,
+        scoreScale,
+        homework: homeworkData,
+        status: sessionType,
+        priceAmount: parsedAmount,
+        promptPayNumber: enablePayment ? promptPayNumber.trim() : undefined,
+        promptPayAccountName: enablePayment ? promptPayAccountName.trim() : undefined,
+        promptPayQrUrl: enablePayment ? promptPayQrUrl.trim() : undefined,
+        paymentStatus: enablePayment ? editPlan.paymentStatus || 'pending' : undefined,
+      });
+      onClose();
+      return;
+    }
 
     if (sessionType === 'upcoming' && !editLesson) {
-      const durationHours = durationMinutes > 0 ? parseFloat((durationMinutes / 60).toFixed(1)) : 2.0;
       addSchedulePlan({
         courseId: finalCourseId,
         studentId: finalStudentId,
@@ -328,7 +438,14 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
         plannedSubtopicIds: selectedSubtopicIds,
         plannedContentDescription: finalNote,
         googleDriveUrl: googleDriveUrl.trim() || undefined,
+        handwrittenSolutionUrl: handwrittenSolutionUrl.trim() || undefined,
+        homework: homeworkData,
         status: 'upcoming',
+        priceAmount: parsedAmount,
+        promptPayNumber: enablePayment ? promptPayNumber.trim() : undefined,
+        promptPayAccountName: enablePayment ? promptPayAccountName.trim() : undefined,
+        promptPayQrUrl: enablePayment ? promptPayQrUrl.trim() : undefined,
+        paymentStatus: enablePayment ? 'pending' : undefined,
       });
     } else if (editLesson) {
       updateLesson({
@@ -391,7 +508,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
       });
     }
 
-    if (selectedSchedulePlanId) {
+    if (selectedSchedulePlanId && sessionType === 'completed') {
       toggleSchedulePlanStatus(selectedSchedulePlanId, 'completed');
     }
 
@@ -399,73 +516,79 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 bg-slate-900/75 backdrop-blur-xs overflow-hidden animate-in fade-in duration-200">
-      <div className="bg-[#FFFDF7] w-full max-h-[92dvh] md:h-[94dvh] md:max-w-[1600px] rounded-t-2xl md:rounded-3xl shadow-2xl border border-amber-900/20 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 bg-[#001B48]/50 backdrop-blur-xs overflow-hidden animate-in fade-in duration-200">
+      <div className="bg-white w-full max-h-[92dvh] md:h-[94dvh] md:max-w-[1600px] rounded-t-2xl md:rounded-2xl shadow-xl border border-slate-200/80 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Studio Top Header Bar */}
         <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-200/80 flex flex-col gap-2.5 shrink-0">
           <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#0B2545] text-amber-300 flex items-center justify-center font-semibold text-base shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#001B48] text-white flex items-center justify-center font-semibold text-base shrink-0">
               M
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-semibold text-[#1F1B16] tracking-tight">
-                  {editLesson
-                    ? tx('แก้ไขบันทึกคาบเรียน', 'Edit lesson log')
-                    : tx('MaxUp Lesson Studio', 'MaxUp Lesson Studio')}
+                <h2 className="text-base sm:text-lg font-semibold text-[#001B48] tracking-tight">
+                  {editLesson || editPlan
+                    ? tx('แก้ไขข้อมูลคาบเรียน', 'Edit session')
+                    : tx('จัดการคาบสอน & ตารางเรียน', 'MaxUp Session Studio')}
                 </h2>
                 <span
                   className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
-                    editLesson
+                    editLesson || editPlan
                       ? 'bg-amber-50 text-amber-900 border-amber-200'
                       : sessionType === 'completed'
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-stone-100 text-[#0B3B8C] border-stone-200'
+                      : 'bg-blue-50 text-[#0B48A1] border-blue-200'
                   }`}
                 >
-                  {editLesson
+                  {editLesson || editPlan
                     ? tx('โหมดแก้ไข', 'Editing')
                     : sessionType === 'completed'
-                    ? tx('บันทึกคาบที่สอนแล้ว', 'Completed log')
-                    : tx('ลงตารางสอนล่วงหน้า', 'Advance schedule')}
+                    ? tx('บันทึกสอนแล้ว', 'Completed')
+                    : tx('นัดหมายล่วงหน้า', 'Scheduled')}
                 </span>
               </div>
-              <p className="text-xs text-[#5E554A] truncate hidden sm:block">
+              <p className="text-xs text-slate-500 truncate hidden sm:block">
                 {tx(
-                  'บันทึกผลการสอนจริงหรือลงตารางสอนล่วงหน้า พร้อมเลือกหัวข้อสารบัญและคำนวณชั่วโมงอัตโนมัติ',
-                  'Record lesson results or advance schedule with interactive syllabus and auto-duration'
+                  'ระบบเดียวทั้งนัดล่วงหน้าและบันทึกหลังสอน พร้อมเลือกหัวข้อสารบัญและคำนวณชั่วโมงอัตโนมัติ',
+                  'Unified studio for advance scheduling and completed lesson logging'
                 )}
               </p>
             </div>
           </div>
 
-          {/* Segmented Control in Top Bar (when not editing) */}
+          {/* Segmented Control in Top Bar (when creating or editing a schedule plan) */}
           {!editLesson && (
-            <div className="hidden md:flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200/80 shrink-0">
+            <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
               <button
                 type="button"
-                onClick={() => setSessionType('completed')}
+                onClick={() => {
+                  setUserOverrodeMode(true);
+                  setSessionType('completed');
+                }}
                 className={`py-1.5 px-3.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                   sessionType === 'completed'
                     ? 'bg-emerald-600 text-white'
-                    : 'text-[#5E554A] hover:text-[#1F1B16]'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>{tx('บันทึกคาบที่สอนแล้ว', 'Recorded lesson')}</span>
+                <span>{tx('สอนแล้ว (บันทึกคาบจริง)', 'Completed lesson')}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setSessionType('upcoming')}
+                onClick={() => {
+                  setUserOverrodeMode(true);
+                  setSessionType('upcoming');
+                }}
                 className={`py-1.5 px-3.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                   sessionType === 'upcoming'
-                    ? 'bg-[#0B2545] text-white'
-                    : 'text-[#5E554A] hover:text-[#1F1B16]'
+                    ? 'bg-[#0B48A1] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Calendar className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.5} />
-                <span>{tx('ลงตารางสอนล่วงหน้า', 'Advance schedule')}</span>
+                <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>{tx('นัดหมายล่วงหน้า', 'Advance schedule')}</span>
               </button>
             </div>
           )}
@@ -476,8 +599,9 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
               onClick={onClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
               title="Close (Esc)"
+              aria-label="ปิดหน้าต่าง"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={1.5} />
             </button>
           </div>
           </div>
@@ -487,7 +611,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
             <button
               type="button"
               onClick={() => setMobileStep(1)}
-              className={`py-1.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center ${
+              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center min-h-[40px] ${
                 mobileStep === 1
                   ? 'bg-[#0B48A1] text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -498,7 +622,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
             <button
               type="button"
               onClick={() => setMobileStep(2)}
-              className={`py-1.5 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center ${
+              className={`py-2 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center min-h-[40px] ${
                 mobileStep === 2
                   ? 'bg-[#0B48A1] text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -513,33 +637,39 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
           <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
             {/* Left Column (5 of 12 cols): Form Fields, Inputs, Notes */}
-            <div className={`${mobileStep === 1 ? 'block' : 'hidden'} lg:block lg:col-span-5 h-full overflow-y-auto overscroll-contain p-4 sm:p-5 md:p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-amber-200/70 bg-[#FFFDF7]`}>
+            <div className={`${mobileStep === 1 ? 'block' : 'hidden'} lg:block lg:col-span-5 h-full overflow-y-auto overscroll-contain p-4 sm:p-5 md:p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-[#F8FAFC]`}>
               {/* Mobile Segmented Control */}
               {!editLesson && (
-                <div className="md:hidden grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                <div className="md:hidden grid grid-cols-2 gap-1.5 p-1 bg-slate-100 border border-slate-200/80 rounded-xl">
                   <button
                     type="button"
-                    onClick={() => setSessionType('completed')}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    onClick={() => {
+                      setUserOverrodeMode(true);
+                      setSessionType('completed');
+                    }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] ${
                       sessionType === 'completed'
-                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        ? 'bg-emerald-600 text-white'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>{tx('✅ บันทึกคาบที่สอนแล้ว', 'Recorded Lesson')}</span>
+                    <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>{tx('สอนแล้ว', 'Completed')}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSessionType('upcoming')}
-                    className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    onClick={() => {
+                      setUserOverrodeMode(true);
+                      setSessionType('upcoming');
+                    }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px] ${
                       sessionType === 'upcoming'
-                        ? 'bg-blue-900 text-white shadow-2xs'
+                        ? 'bg-[#0B48A1] text-white'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <Calendar className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{tx('📅 ลงตารางสอนล่วงหน้า', 'Advance Schedule')}</span>
+                    <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>{tx('นัดล่วงหน้า', 'Schedule')}</span>
                   </button>
                 </div>
               )}
@@ -547,29 +677,29 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
               {/* Context Explainer Banner for Mode */}
               {!editLesson && (
                 <div
-                  className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 transition-all ${
+                  className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${
                     sessionType === 'completed'
-                      ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
-                      : 'bg-blue-50/90 border-blue-200 text-blue-950'
+                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                      : 'bg-blue-50/80 border-blue-200 text-[#001B48]'
                   }`}
                 >
                   {sessionType === 'completed' ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={1.5} />
                       <span>
                         {tx(
-                          'โหมดสอนแล้ว: บันทึกผลการสอนจริง เช็คเนื้อหาที่เรียน ให้คะแนน และอัปเดตสารบัญนักเรียนทันที',
-                          'Completed Mode: Logs real lesson results, marks topics, and updates student syllabus.'
+                          'โหมดสอนแล้ว: บันทึกผลการสอนจริง ลงปฏิทิน และอัปเดตความคืบหน้าสารบัญทันที',
+                          'Completed Mode: Logs lesson results, calendar entry, and syllabus progress immediately.'
                         )}
                       </span>
                     </>
                   ) : (
                     <>
-                      <Calendar className="w-4 h-4 text-blue-700 shrink-0" />
+                      <Calendar className="w-4 h-4 text-[#0B48A1] shrink-0" strokeWidth={1.5} />
                       <span>
                         {tx(
-                          'โหมดลงตารางล่วงหน้า: นัดหมายวันเวลาและเตรียมหัวข้อล่วงหน้า จะแสดงบนปฏิทินของนักเรียน',
-                          'Upcoming Mode: Schedules date/time and planned topics to show on student calendar.'
+                          'โหมดนัดหมายล่วงหน้า: ลงปฏิทินล่วงหน้าให้นักเรียนเห็น และกดยืนยันหลังสอนได้ใน 1 คลิก',
+                          'Schedule Mode: Adds upcoming slot to calendar; confirm in 1 click after teaching.'
                         )}
                       </span>
                     </>
@@ -577,18 +707,18 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                 </div>
               )}
 
-              {/* Quick Import from Schedule Plan */}
-              {!editLesson && schedulePlans && schedulePlans.length > 0 && (
-                <div className="p-3 bg-gradient-to-r from-blue-50/90 to-amber-50/80 border border-blue-200/90 rounded-2xl flex flex-col gap-2 shadow-2xs">
+              {/* Quick Import from Schedule Plan (only when logging completed session & plans exist) */}
+              {!editLesson && !editPlan && sessionType === 'completed' && schedulePlans.some((p) => p.status === 'upcoming') && (
+                <div className="p-3 bg-white border border-slate-200/80 rounded-xl flex flex-col gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-lg bg-blue-900 text-white flex items-center justify-center shrink-0">
-                      <Calendar className="w-3.5 h-3.5" />
+                    <div className="w-6 h-6 rounded-lg bg-[#0B48A1] text-white flex items-center justify-center shrink-0">
+                      <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </div>
                     <div>
-                      <span className="font-bold text-slate-900 text-xs block">
-                        {tx('ดึงข้อมูลจากตารางเรียนล่วงหน้า', 'Import from Schedule')}
+                      <span className="font-semibold text-[#001B48] text-xs block">
+                        {tx('ดึงข้อมูลจากตารางนัดล่วงหน้า (ถ้ามี)', 'Import from planned slot')}
                       </span>
-                      <span className="text-[11px] text-slate-600 block">
+                      <span className="text-[11px] text-slate-500 block">
                         {tx(
                           'เลือกคาบที่นัดไว้เพื่อกรอกนักเรียน เวลา และหัวข้อให้อัตโนมัติ',
                           'Select a planned slot to auto-fill student, course, time, and topics.'
@@ -600,19 +730,19 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                   <select
                     value={selectedSchedulePlanId}
                     onChange={(e) => handleSelectSchedulePlan(e.target.value)}
-                    className="w-full bg-white border border-blue-300 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs cursor-pointer"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30"
                   >
                     <option value="">{tx('-- เลือกคาบที่นัดหมายไว้ --', '-- Select from schedule --')}</option>
                     {schedulePlans
+                      .filter((p) => p.status === 'upcoming')
                       .slice()
                       .sort((a, b) => b.date.localeCompare(a.date))
                       .map((p) => {
                         const st = students.find((s) => s.id === p.studentId);
                         const stName = st ? st.nickname : p.studentId === 'all' ? tx('ทุกคน', 'All') : tx('นักเรียน', 'Student');
-                        const isDone = p.status === 'completed';
                         return (
                           <option key={p.id} value={p.id}>
-                            {isDone ? '✓ ' : ''}{p.date} ({p.startTime}–{p.endTime}) • {stName} • {p.title}
+                            {p.date} ({p.startTime}–{p.endTime}) • {stName} • {p.title}
                           </option>
                         );
                       })}
@@ -732,7 +862,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                         setSelectedSubtopicIds([]);
                       }}
                       required
-                      className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs font-medium"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30 font-medium"
                     >
                       {courses.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -744,23 +874,26 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                 </div>
               </div>
 
-              {/* Row 2: Date & Time Card */}
-              <div className="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200/70 space-y-2.5">
+              {/* Row 2: Date & Time Card (Auto-detects completed vs upcoming on new sessions) */}
+              <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       {tx('วันที่เรียน *', 'Lesson Date *')}
                     </label>
-                    <div className="relative">
-                      <input
-                        type="date"
-                        value={lessonDate}
-                        onChange={(e) => setLessonDate(e.target.value)}
-                        required
-                        className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium"
-                      />
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+                    <input
+                      type="date"
+                      value={lessonDate}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setLessonDate(nextDate);
+                        if (!editLesson && !editPlan && !userOverrodeMode) {
+                          setSessionType(detectSmartSessionMode(nextDate, endTime));
+                        }
+                      }}
+                      required
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium tabular-nums"
+                    />
                   </div>
 
                   <div>
@@ -771,7 +904,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                       type="time"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium tabular-nums"
                     />
                   </div>
 
@@ -782,16 +915,22 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                     <input
                       type="time"
                       value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium"
+                      onChange={(e) => {
+                        const nextEnd = e.target.value;
+                        setEndTime(nextEnd);
+                        if (!editLesson && !editPlan && !userOverrodeMode) {
+                          setSessionType(detectSmartSessionMode(lessonDate, nextEnd));
+                        }
+                      }}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium tabular-nums"
                     />
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-amber-200/50 flex items-center justify-between text-xs">
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span className="text-slate-500 font-medium">{tx('ระยะเวลาคาบเรียน:', 'Duration:')}</span>
-                  <span className="inline-flex items-center gap-1.5 font-bold text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded-md border border-amber-300/60">
-                    <Clock className="w-3.5 h-3.5 text-amber-700" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#001B48] bg-slate-100 px-2.5 py-0.5 rounded-md tabular-nums">
+                    <Clock className="w-3.5 h-3.5 text-[#0B48A1]" strokeWidth={1.5} />
                     {durationHours} {tx('ชม.', 'hrs')} ({durationMinutes} {tx('นาที', 'mins')})
                   </span>
                 </div>
@@ -801,11 +940,11 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-slate-500" />
+                    <FileText className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} />
                     <span>{tx('สรุปเนื้อหาและคำแนะนำจากครู *', 'Lesson Summary & Teacher Feedback *')}</span>
                   </label>
                   <span className="text-[11px] text-slate-400">
-                    {tx('บันทึกคำแนะนำ หรือเทคนิคพิเศษ', 'Summary & student feedback')}
+                    {tx('สรุปเนื้อหา / แผนสอน', 'Summary or plan')}
                   </span>
                 </div>
                 <textarea
@@ -816,19 +955,19 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                     setTeacherNote(e.target.value);
                   }}
                   placeholder={tx(
-                    'บันทึกสรุปเนื้อหาที่สอน เทคนิคการทำโจทย์ หรือคำแนะนำถึงนักเรียนและผู้ปกครอง...',
-                    'Summarize topics covered, problem-solving tips, and feedback for student/parent...'
+                    'บันทึกสรุปเนื้อหาที่สอน เทคนิคการทำโจทย์ หรือหัวข้อที่จะเตรียมสอนในคาบนี้...',
+                    'Summarize topics covered, problem-solving tips, or planned lesson notes...'
                   )}
                   required
-                  className="w-full bg-white border border-amber-200 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs leading-relaxed"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30 leading-relaxed"
                 />
               </div>
 
               {/* Row 4: Google Drive & Handwritten Solution Links */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                    <FolderOpen className="w-3.5 h-3.5 text-emerald-600" />
+                  <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                    <FolderOpen className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.5} />
                     <span>{tx('ลิงก์ชีทเรียน Google Drive:', 'Google Drive Link:')}</span>
                   </label>
                   <input
@@ -836,7 +975,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                     value={googleDriveUrl}
                     onChange={(e) => setGoogleDriveUrl(e.target.value)}
                     placeholder="https://drive.google.com/file/d/..."
-                    className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
+                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30"
                   />
                   {googleDriveUrl.trim() && (() => {
                     const info = parseGoogleDriveLink(googleDriveUrl);
@@ -849,8 +988,8 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                    <span className="text-amber-600 font-bold">✍️</span>
+                  <label className="text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                    <PenTool className="w-3.5 h-3.5 text-[#FF7A00]" strokeWidth={1.5} />
                     <span>{tx('ลิงก์เฉลยลายมือครู Max:', 'Handwritten Notes Link:')}</span>
                   </label>
                   <input
@@ -858,7 +997,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                     value={handwrittenSolutionUrl}
                     onChange={(e) => setHandwrittenSolutionUrl(e.target.value)}
                     placeholder="https://drive.google.com/..."
-                    className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
+                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30"
                   />
                   {handwrittenSolutionUrl.trim() && (() => {
                     const info = parseGoogleDriveLink(handwrittenSolutionUrl);
@@ -870,19 +1009,19 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
               </div>
 
               {/* Row 5: Homework Section */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
+              <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-800">
                   <input
                     type="checkbox"
                     checked={hasHomework}
                     onChange={(e) => setHasHomework(e.target.checked)}
-                    className="rounded text-blue-900 focus:ring-blue-900 cursor-pointer"
+                    className="rounded text-[#0B48A1] focus:ring-[#0B48A1] cursor-pointer"
                   />
                   <span>{tx('สั่งการบ้านในคาบนี้', 'Assign Homework for this lesson')}</span>
                 </label>
 
                 {hasHomework && (
-                  <div className="space-y-2 pt-2 border-t border-slate-200 animate-in fade-in">
+                  <div className="space-y-2 pt-2 border-t border-slate-100 animate-in fade-in">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
@@ -893,7 +1032,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                           placeholder={tx('เช่น แบบฝึกหัดท้ายบทข้อ 1-10', 'e.g. Exercises 1-10')}
                           value={hwTitle}
                           onChange={(e) => setHwTitle(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
                         />
                       </div>
                       <div>
@@ -904,7 +1043,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                           type="date"
                           value={hwDueDate}
                           onChange={(e) => setHwDueDate(e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
                         />
                       </div>
                     </div>
@@ -917,12 +1056,103 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                         placeholder={tx('คำอธิบายรายละเอียดการบ้าน หรือโจทย์ที่ต้องฝึกทำส่ง...', 'Homework instructions...')}
                         value={hwDescription}
                         onChange={(e) => setHwDescription(e.target.value)}
-                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
                       />
                     </div>
                   </div>
                 )}
               </div>
+
+              {/* Row 6: Collapsible PromptPay Payment Settings (when creating upcoming or editing schedule plan) */}
+              {!editLesson && (
+                <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentSection((v) => !v)}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <CreditCard className="w-3.5 h-3.5 text-[#0B48A1]" strokeWidth={1.5} />
+                      <span>{tx('ตั้งค่าค่าเรียน / PromptPay (ไม่บังคับ)', 'Tuition & PromptPay (Optional)')}</span>
+                      {enablePayment && Number(priceAmount) > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#FF7A00]/10 text-[#FF7A00] text-[11px] font-mono tabular-nums">
+                          ฿{Number(priceAmount).toLocaleString()}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform ${showPaymentSection ? 'rotate-180' : ''}`}
+                      strokeWidth={1.5}
+                    />
+                  </button>
+
+                  {showPaymentSection && (
+                    <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={enablePayment}
+                          onChange={(e) => setEnablePayment(e.target.checked)}
+                          className="rounded text-[#0B48A1] focus:ring-[#0B48A1] cursor-pointer"
+                        />
+                        <span>{tx('เปิดให้ชำระเงินค่าเรียน PromptPay สำหรับคาบนี้', 'Enable PromptPay payment for this session')}</span>
+                      </label>
+
+                      {enablePayment && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                              {tx('ยอดค่าเรียน (บาท)', 'Amount (THB)')}
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={priceAmount}
+                              onChange={(e) => setPriceAmount(e.target.value)}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-mono tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                              {tx('เบอร์พร้อมเพย์ / เลขบัญชี', 'PromptPay Number')}
+                            </label>
+                            <input
+                              type="text"
+                              value={promptPayNumber}
+                              onChange={(e) => setPromptPayNumber(e.target.value)}
+                              placeholder="0812345678"
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-mono"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                              {tx('ชื่อบัญชีรับเงิน', 'Account Name')}
+                            </label>
+                            <input
+                              type="text"
+                              value={promptPayAccountName}
+                              onChange={(e) => setPromptPayAccountName(e.target.value)}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                              {tx('ลิงก์ภาพ QR (ถ้ามี)', 'Custom QR URL (optional)')}
+                            </label>
+                            <input
+                              type="url"
+                              value={promptPayQrUrl}
+                              onChange={(e) => setPromptPayQrUrl(e.target.value)}
+                              placeholder="https://..."
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right Column (7 of 12 cols): Full-Height Interactive Syllabus */}
@@ -1031,26 +1261,26 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
               </button>
               <button
                 type="submit"
-                className={`px-6 py-2.5 text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer active:scale-98 flex items-center gap-2 ${
-                  sessionType === 'completed'
-                    ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25'
-                    : 'bg-blue-900 hover:bg-blue-800 shadow-blue-900/25'
+                className={`px-6 py-2.5 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer active:scale-[0.98] flex items-center gap-2 ${
+                  sessionType === 'upcoming' && !editLesson
+                    ? 'bg-[#0B48A1] hover:bg-[#001B48]'
+                    : 'bg-[#FF7A00] hover:bg-[#F55D00]'
                 }`}
               >
-                {editLesson ? (
+                {editLesson || editPlan ? (
                   <>
-                    <Check className="w-4 h-4" />
+                    <Check className="w-4 h-4" strokeWidth={1.5} />
                     <span>{tx('บันทึกการเปลี่ยนแปลง', 'Save Changes')}</span>
                   </>
                 ) : sessionType === 'upcoming' ? (
                   <>
-                    <Calendar className="w-4 h-4 text-amber-300" />
-                    <span>{tx('📅 ยืนยันลงตารางสอนล่วงหน้า', 'Confirm Schedule')}</span>
+                    <Calendar className="w-4 h-4" strokeWidth={1.5} />
+                    <span>{tx('ยืนยันนัดตารางสอนล่วงหน้า', 'Confirm Schedule')}</span>
                   </>
                 ) : (
                   <>
-                    <Check className="w-4 h-4" />
-                    <span>{tx('✅ บันทึกคาบ & ขึ้นปฏิทินทันที', 'Save Lesson & Add to Schedule')}</span>
+                    <Check className="w-4 h-4" strokeWidth={1.5} />
+                    <span>{tx('บันทึกคาบเรียน & อัปเดตปฏิทิน', 'Save Lesson & Schedule')}</span>
                   </>
                 )}
               </button>

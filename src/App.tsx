@@ -12,7 +12,7 @@ import { LessonLoggerModal } from './components/admin/LessonLoggerModal';
 import { LoginView } from './components/auth/LoginView';
 import { MaxUpLogo } from './components/brand/MaxUpLogo';
 import { PumpkinMascot } from './components/brand/PumpkinMascot';
-import { Lesson } from './types';
+import { Lesson, StudySchedulePlan } from './types';
 import { Shield } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -76,7 +76,9 @@ const MainContent: React.FC = () => {
 
   const [isLessonModalOpen, setIsLessonModalOpen] = useState(false);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
+  const [editingPlan, setEditingPlan] = useState<StudySchedulePlan | null>(null);
   const [selectedPlanIdForModal, setSelectedPlanIdForModal] = useState<string | null>(null);
+  const [initialDateForModal, setInitialDateForModal] = useState<string | null>(null);
   const [initialSessionTypeForModal, setInitialSessionTypeForModal] = useState<'completed' | 'upcoming' | undefined>(undefined);
   const [showLoginModal, setShowLoginModal] = useState(false);
 
@@ -117,26 +119,37 @@ const MainContent: React.FC = () => {
     );
   }
 
-  const handleOpenAddLesson = (planId?: string | unknown, sessionType?: 'completed' | 'upcoming') => {
-    const cleanPlanId = typeof planId === 'string' ? planId : null;
-    const cleanSessionType = sessionType === 'completed' || sessionType === 'upcoming' ? sessionType : undefined;
-    setEditingLesson(null);
-    setSelectedPlanIdForModal(cleanPlanId);
-    setInitialSessionTypeForModal(cleanSessionType);
+  const handleOpenSessionModal = (options?: {
+    planId?: string;
+    editPlan?: StudySchedulePlan;
+    editLesson?: Lesson;
+    date?: string;
+    sessionType?: 'completed' | 'upcoming';
+  }) => {
+    setEditingLesson(options?.editLesson || null);
+    setEditingPlan(options?.editPlan || null);
+    setSelectedPlanIdForModal(options?.planId || null);
+    setInitialDateForModal(options?.date || null);
+    setInitialSessionTypeForModal(options?.sessionType);
     setIsLessonModalOpen(true);
   };
 
+  const handleOpenAddLesson = (planId?: string | unknown, sessionType?: 'completed' | 'upcoming') => {
+    const cleanPlanId = typeof planId === 'string' ? planId : undefined;
+    const cleanSessionType = sessionType === 'completed' || sessionType === 'upcoming' ? sessionType : undefined;
+    handleOpenSessionModal({ planId: cleanPlanId, sessionType: cleanSessionType });
+  };
+
   const handleOpenEditLesson = (lesson: Lesson) => {
-    setEditingLesson(lesson);
-    setSelectedPlanIdForModal(null);
-    setInitialSessionTypeForModal(undefined);
-    setIsLessonModalOpen(true);
+    handleOpenSessionModal({ editLesson: lesson });
   };
 
   const handleCloseLessonModal = () => {
     setIsLessonModalOpen(false);
     setEditingLesson(null);
+    setEditingPlan(null);
     setSelectedPlanIdForModal(null);
+    setInitialDateForModal(null);
     setInitialSessionTypeForModal(undefined);
   };
 
@@ -174,7 +187,9 @@ const MainContent: React.FC = () => {
                 />
               )}
               {currentTab === 'learning-hub' && <CourseLearningHub />}
-              {currentTab === 'schedule' && <SchedulePlannerView />}
+              {currentTab === 'schedule' && (
+                <SchedulePlannerView onOpenSessionModal={handleOpenSessionModal} />
+              )}
               {currentTab === 'admin-suite' && <AdminContentSuite />}
               {currentTab === 'students' && <StudentManager />}
             </>
@@ -199,7 +214,9 @@ const MainContent: React.FC = () => {
         isOpen={isLessonModalOpen}
         onClose={handleCloseLessonModal}
         editLesson={editingLesson}
+        editPlan={editingPlan}
         initialPlanId={selectedPlanIdForModal}
+        initialDate={initialDateForModal}
         initialSessionType={initialSessionTypeForModal}
       />
 

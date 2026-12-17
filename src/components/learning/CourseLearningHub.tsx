@@ -94,9 +94,9 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
 
   if (courses.length === 0) {
     return (
-      <div className="bg-white border border-slate-200/90 rounded-3xl p-10 text-center space-y-4 max-w-lg mx-auto shadow-2xs animate-in fade-in">
-        <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center mx-auto text-2xl font-bold">
-          📚
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center space-y-4 max-w-lg mx-auto shadow-2xs animate-in fade-in">
+        <div className="w-14 h-14 rounded-2xl bg-slate-100 text-[#0B48A1] flex items-center justify-center mx-auto">
+          <BookOpen className="w-7 h-7" strokeWidth={1.5} />
         </div>
         <h2 className="text-lg font-bold text-slate-800">
           {tx('ยังไม่มีคอร์สเรียนในระบบ', 'No courses available yet')}
@@ -122,7 +122,7 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-[#001B48] text-amber-400 font-semibold flex items-center justify-center text-xs shrink-0">
               {activeCourse.code.slice(0, 2)}
             </div>
             <div>
@@ -274,8 +274,8 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
                   {isActive && (
                     <motion.div
                       layoutId="learning-hub-subtab"
-                      className="absolute inset-0 bg-slate-900 rounded-xl shadow-xs"
-                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 bg-[#001B48] rounded-xl"
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     />
                   )}
                   <Icon
@@ -293,9 +293,9 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
 
       {/* Render Selected Learning View (Guarded by isEnrolled) */}
       {!isEnrolled && currentUserRole === 'student' ? (
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-8 sm:p-12 text-center space-y-4 max-w-lg mx-auto shadow-2xs">
-          <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto text-2xl shadow-xs">
-            🔒
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-8 sm:p-12 text-center space-y-4 max-w-lg mx-auto shadow-2xs">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" strokeWidth={1.5} />
           </div>
           <h3 className="text-base sm:text-lg font-bold text-slate-900">
             {tx('เนื้อหาสารบัญและเอกสารถูกจำกัดสิทธิ์', 'Course Content Restricted')}

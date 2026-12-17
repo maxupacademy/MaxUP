@@ -172,7 +172,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>{tx('สมุดบันทึกการเรียน', 'Personal Study Log')} · MaxUp Academy</span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   {tx('ประวัติการเรียนทั้งหมด', 'Lesson History')}
                 </h1>
                 <p className="text-blue-100 text-xs sm:text-sm mt-0.5">
@@ -408,8 +408,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                     }`}
                                   >
                                     {les.homework.status === 'submitted'
-                                      ? tx('ส่งแล้ว ✅', 'Submitted ✅')
-                                      : tx('รอส่ง ⏳', 'Pending ⏳')}
+                                      ? tx('ส่งแล้ว', 'Submitted')
+                                      : tx('รอส่ง', 'Pending')}
                                   </span>
                                 </div>
 
@@ -450,10 +450,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Student Workspace Header */}
-      <section className="bg-white border border-stone-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+      <section className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
         <div className="flex flex-col md:flex-row items-center justify-between gap-5">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
-            <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200 shrink-0 bg-stone-100">
+            <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-slate-100">
               <img
                 src="/mascot/pumpkin_lab.jpg"
                 alt="น้องพัมคิน (Pumpkin)"
@@ -462,43 +462,43 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 justify-center sm:justify-start">
-                <span className="text-xs font-medium text-[#0B3B8C]">
+                <span className="text-xs font-semibold text-[#0B48A1]">
                   {tx('ห้องเรียนของฉัน', 'Student Hub')}
                 </span>
-                <span className="text-stone-300 text-xs">•</span>
-                <span className="text-xs text-[#7B7266]">MaxUp Academy</span>
+                <span className="text-slate-300 text-xs">•</span>
+                <span className="text-xs text-slate-500">MaxUp Academy</span>
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-semibold text-[#1F1B16] tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-semibold text-[#001B48] tracking-tight">
                 {activeStudent?.nickname || tx('สมุดบันทึกการเรียน', 'Study workspace')}
               </h1>
 
-              <p className="text-xs text-[#5E554A] flex items-center gap-1.5 flex-wrap justify-center sm:justify-start">
+              <p className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap justify-center sm:justify-start">
                 <span>{tx('เป้าหมาย:', 'Target:')}</span>
-                <span className="font-medium text-[#1F1B16]">
+                <span className="font-medium text-[#001B48]">
                   {activeStudent?.targetFaculty || activeStudent?.targetExam || '-'}
                 </span>
-                <span className="text-stone-300">•</span>
+                <span className="text-slate-300">•</span>
                 <span>{tx('ความก้าวหน้า:', 'Mastery:')}</span>
-                <span className="font-mono tabular-nums font-medium text-[#0B3B8C]">{syllabusPercent}%</span>
+                <span className="font-mono tabular-nums font-semibold text-[#FF7A00]">{syllabusPercent}%</span>
               </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-2 justify-center sm:justify-start">
                 <button
                   onClick={() => setCurrentTab('my-lessons')}
-                  className="px-4 py-2 text-xs font-medium text-white bg-[#0B2545] hover:bg-[#133660] rounded-xl transition-colors active:scale-[0.98] min-h-[38px] cursor-pointer tabular-nums"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#FF7A00] hover:bg-[#F55D00] rounded-xl transition-colors active:scale-[0.98] min-h-[38px] cursor-pointer tabular-nums"
                 >
                   {tx(`ประวัติเรียน (${totalLessons})`, `History (${totalLessons})`)}
                 </button>
                 <button
                   onClick={() => setCurrentTab('my-syllabus')}
-                  className="px-3.5 py-2 text-xs font-medium text-[#1F1B16] bg-stone-100 hover:bg-stone-200/80 border border-stone-200/80 rounded-xl transition-colors min-h-[38px] cursor-pointer tabular-nums"
+                  className="px-3.5 py-2 text-xs font-semibold text-[#001B48] bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 rounded-xl transition-colors min-h-[38px] cursor-pointer tabular-nums"
                 >
                   {tx(`สารบัญ (${completedCount}/${totalSubtopics})`, `Syllabus (${completedCount}/${totalSubtopics})`)}
                 </button>
                 <button
                   onClick={() => setCurrentTab('schedule')}
-                  className="px-3.5 py-2 text-xs font-medium text-[#1F1B16] bg-stone-100 hover:bg-stone-200/80 border border-stone-200/80 rounded-xl transition-colors min-h-[38px] cursor-pointer"
+                  className="px-3.5 py-2 text-xs font-semibold text-[#001B48] bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 rounded-xl transition-colors min-h-[38px] cursor-pointer"
                 >
                   {tx('ตารางเรียน', 'Schedule')}
                 </button>
@@ -507,15 +507,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
 
           {/* Student Goal Target Card */}
-          <div className="shrink-0 bg-[#F7F4EE] border border-stone-200/80 rounded-xl p-4 flex items-center gap-3 min-w-[200px]">
-            <div className="w-9 h-9 rounded-lg bg-white border border-stone-200/80 text-[#0B3B8C] flex items-center justify-center shrink-0">
+          <div className="shrink-0 bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-4 flex items-center gap-3 min-w-[200px]">
+            <div className="w-9 h-9 rounded-lg bg-white border border-slate-200/80 text-[#0B48A1] flex items-center justify-center shrink-0">
               <Target className="w-4 h-4" strokeWidth={1.5} />
             </div>
             <div>
-              <div className="text-[11px] text-[#7B7266]">
+              <div className="text-[11px] text-slate-500">
                 {activeStudent?.targetExam || tx('หลักสูตรเป้าหมาย', 'Exam target')}
               </div>
-              <div className="text-xs font-medium text-[#1F1B16] mt-0.5 max-w-[150px] truncate">
+              <div className="text-xs font-semibold text-[#001B48] mt-0.5 max-w-[150px] truncate">
                 {activeStudent?.targetFaculty || tx(`สะสม ${totalHours} ชม.`, `${totalHours} hrs logged`)}
               </div>
             </div>
@@ -525,36 +525,36 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       {/* Quantitative Metric Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-stone-200/80 rounded-xl p-5 shadow-2xs">
-          <div className="flex items-center justify-between text-[#5E554A] mb-2">
-            <span className="text-xs font-medium">{tx('ชั่วโมงเรียนสะสม', 'Study hours')}</span>
-            <Clock className="w-4 h-4 text-[#7B7266]" strokeWidth={1.5} />
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-slate-600 mb-2">
+            <span className="text-xs font-semibold">{tx('ชั่วโมงเรียนสะสม', 'Study hours')}</span>
+            <Clock className="w-4 h-4 text-[#FF7A00]" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl sm:text-3xl font-medium text-[#1F1B16] font-mono tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
             <NumberTicker value={totalHoursNum} decimals={1} />
-            <span className="text-xs font-normal text-[#7B7266] ml-1.5">{tx('ชม.', 'hrs')}</span>
+            <span className="text-xs font-normal text-slate-400 ml-1.5">{tx('ชม.', 'hrs')}</span>
           </div>
         </div>
 
-        <div className="bg-white border border-stone-200/80 rounded-xl p-5 shadow-2xs">
-          <div className="flex items-center justify-between text-[#5E554A] mb-2">
-            <span className="text-xs font-medium">{tx('จำนวนคาบที่เรียน', 'Sessions attended')}</span>
-            <BookOpen className="w-4 h-4 text-[#7B7266]" strokeWidth={1.5} />
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-slate-600 mb-2">
+            <span className="text-xs font-semibold">{tx('จำนวนคาบที่เรียน', 'Sessions attended')}</span>
+            <BookOpen className="w-4 h-4 text-[#0B48A1]" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl sm:text-3xl font-medium text-[#1F1B16] font-mono tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
             <NumberTicker value={totalLessons} />
-            <span className="text-xs font-normal text-[#7B7266] ml-1.5">{tx('คาบ', 'sessions')}</span>
+            <span className="text-xs font-normal text-slate-400 ml-1.5">{tx('คาบ', 'sessions')}</span>
           </div>
         </div>
 
-        <div className="bg-white border border-stone-200/80 rounded-xl p-5 shadow-2xs">
-          <div className="flex items-center justify-between text-[#5E554A] mb-2">
-            <span className="text-xs font-medium">{tx('ความครอบคลุมสารบัญ', 'Syllabus mastery')}</span>
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-slate-600 mb-2">
+            <span className="text-xs font-semibold">{tx('ความครอบคลุมสารบัญ', 'Syllabus mastery')}</span>
             <CheckCircle className="w-4 h-4 text-emerald-600" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl sm:text-3xl font-medium text-[#1F1B16] font-mono tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
             <NumberTicker value={syllabusPercent} suffix="%" />
-            <span className="text-xs font-normal text-[#7B7266] ml-1.5">
+            <span className="text-xs font-normal text-slate-400 ml-1.5">
               ({completedCount}/{totalSubtopics})
             </span>
           </div>
@@ -566,19 +566,57 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* Left 2 Cols: Upcoming Lesson Calendar & Lesson History Timeline */}
         <div className="lg:col-span-2 space-y-6">
           {(() => {
-            const myPlans = schedulePlans
-              .filter((plan) => {
-                const myId = activeStudent?.id || currentUser?.id || '';
-                const isForMe =
-                  plan.studentId === 'all' ||
-                  plan.studentId === myId ||
-                  (plan.studentIds && plan.studentIds.includes(myId));
-                const isForMyCourse =
-                  plan.courseId === activeCourseId ||
-                  (currentUser?.enrolledCourseIds || []).includes(plan.courseId);
-                return isForMe && isForMyCourse;
-              })
-              .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            const myId = activeStudent?.id || currentUser?.id || '';
+            const basePlans = schedulePlans.filter((plan) => {
+              const isForMe =
+                plan.studentId === 'all' ||
+                plan.studentId === myId ||
+                (plan.studentIds && plan.studentIds.includes(myId));
+              const isForMyCourse =
+                plan.courseId === activeCourseId ||
+                (currentUser?.enrolledCourseIds || []).includes(plan.courseId);
+              return isForMe && isForMyCourse;
+            });
+
+            const planMap = new Map<string, StudySchedulePlan>();
+            basePlans.forEach((p) => {
+              planMap.set(p.id, p);
+              if (p.lessonId) planMap.set(p.lessonId, p);
+            });
+
+            const mergedPlans = [...basePlans];
+            activeStudentLessons.forEach((les) => {
+              const exists =
+                (les.schedulePlanId && planMap.has(les.schedulePlanId)) ||
+                planMap.has(les.id) ||
+                mergedPlans.some(
+                  (p) =>
+                    p.lessonId === les.id ||
+                    p.id === les.schedulePlanId ||
+                    (p.date === les.lessonDate && p.courseId === les.subjectId && p.startTime === (les.startTime || '17:00'))
+                );
+              if (!exists) {
+                mergedPlans.push({
+                  id: les.schedulePlanId || `sch_les_${les.id}`,
+                  courseId: les.subjectId,
+                  studentId: les.studentId || myId,
+                  title: (les.contentDetail || '').split('\n')[0].slice(0, 60) || 'คาบเรียนที่บันทึกแล้ว',
+                  date: les.lessonDate,
+                  startTime: les.startTime || '17:00',
+                  endTime: les.endTime || '19:00',
+                  durationHours: les.durationMinutes > 0 ? parseFloat((les.durationMinutes / 60).toFixed(1)) : 2.0,
+                  plannedSubtopicIds: les.subtopicIds || [],
+                  plannedContentDescription: les.contentDetail || '',
+                  googleDriveUrl: les.googleDriveUrl,
+                  handwrittenSolutionUrl: les.handwrittenSolutionUrl,
+                  status: 'completed',
+                  lessonId: les.id,
+                  createdAt: les.createdAt,
+                });
+              }
+            });
+
+            const myPlans = mergedPlans.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
             const upcomingCount = myPlans.filter((p) => p.status === 'upcoming').length;
 
@@ -912,9 +950,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                         }`}
                                       >
                                         {plan.paymentStatus === 'paid'
-                                          ? tx('✓ ชำระแล้ว', '✓ Paid')
+                                          ? tx('ชำระแล้ว', 'Paid')
                                           : plan.paymentStatus === 'slip_uploaded'
-                                          ? tx('🔔 รอครูตรวจสลิป', '🔔 Verifying Slip')
+                                          ? tx('รอครูตรวจสลิป', 'Verifying Slip')
                                           : tx('รอชำระเงิน', 'Unpaid')}
                                       </span>
                                     </div>
@@ -1109,8 +1147,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                       }`}
                                     >
                                       {les.homework.status === 'submitted'
-                                        ? tx('ส่งแล้ว ✅', 'Submitted ✅')
-                                        : tx('รอส่ง ⏳', 'Pending ⏳')}
+                                        ? tx('ส่งแล้ว', 'Submitted')
+                                        : tx('รอส่ง', 'Pending')}
                                     </span>
                                   </div>
 

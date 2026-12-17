@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Lesson } from '../../types';
-import { SpotlightCard } from '../ui/SpotlightCard';
 import { NumberTicker } from '../ui/NumberTicker';
 import {
   Clock,
@@ -80,9 +79,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const totalSubtopics =
     activeSubject?.topics?.reduce((acc, t) => acc + (t.subtopics?.length || 0), 0) || 0;
 
-  // Filter lessons
+  // Filter lessons (supports both single studentId and group studentIds)
   const filteredLessons = lessons.filter((lesson) => {
-    const matchesStudent = studentFilter === 'all' || lesson.studentId === studentFilter;
+    const matchesStudent =
+      studentFilter === 'all' ||
+      lesson.studentId === studentFilter ||
+      (lesson.studentIds && lesson.studentIds.includes(studentFilter));
     const content = lesson.contentDetail || '';
     const note = lesson.teacherNote || '';
     const query = searchQuery.toLowerCase();
@@ -93,12 +95,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
-      {/* Instructor Header Bar (Warm Paper + Solid Navy Accent) */}
-      <section className="bg-white border border-stone-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
+      {/* Instructor Header Bar (DESIGN.md Royal Navy + Action Orange) */}
+      <section className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-2xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           {/* Left: Identity + Mascot */}
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200 shrink-0 bg-stone-100">
+            <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-slate-100">
               <img
                 src="/mascot/pumpkin_lab.jpg"
                 alt="Pumpkin"
@@ -108,47 +110,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-[#0B3B8C]">
+                <span className="text-xs font-semibold text-[#0B48A1]">
                   {tx('ห้องเรียนผู้สอน', 'Instructor Workspace')}
                 </span>
-                <span className="text-stone-300 text-xs">•</span>
-                <span className="text-xs text-[#7B7266]">MaxUp Academy</span>
+                <span className="text-slate-300 text-xs">•</span>
+                <span className="text-xs text-slate-500">MaxUp Academy</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#1F1B16]">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#001B48]">
                 {adminProfile.fullName}
               </h1>
-              <p className="text-xs text-[#5E554A] flex items-center gap-1.5 flex-wrap">
+              <p className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
                 <span>{tx('วิชาหลัก:', 'Active course:')}</span>
-                <span className="font-medium text-[#0B3B8C]">{activeSubject.name}</span>
-                <span className="text-[#7B7266] tabular-nums">({students.length} {tx('นักเรียน', 'students')})</span>
+                <span className="font-semibold text-[#0B48A1]">{activeSubject.name}</span>
+                <span className="text-slate-400 tabular-nums">({students.length} {tx('นักเรียน', 'students')})</span>
               </p>
             </div>
           </div>
 
-          {/* Right: Primary CTA & Secondary Tools */}
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap pt-2 md:pt-0 border-t border-stone-200/60 md:border-none">
+          {/* Right: Primary CTA & Single Secondary Tool */}
+          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap pt-2 md:pt-0 border-t border-slate-200/60 md:border-none">
             <button
               onClick={() => onOpenLessonModal()}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#0B2545] hover:bg-[#133660] active:scale-[0.98] transition-colors rounded-xl min-h-[40px] cursor-pointer"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#FF7A00] hover:bg-[#F55D00] active:scale-[0.98] transition-colors rounded-xl min-h-[40px] cursor-pointer"
               title={tx('ลงตารางสอนล่วงหน้า หรือ บันทึกคาบที่สอนแล้ว', 'Schedule Ahead or Log Lesson')}
             >
-              <PlusCircle className="w-4 h-4 text-amber-400" strokeWidth={1.5} />
-              <span>{tx('จัดการคาบสอน', 'Add session')}</span>
-            </button>
-
-            <button
-              onClick={onNavigateToSyllabus}
-              className="px-4 py-2.5 text-xs font-medium text-[#1F1B16] bg-stone-100 hover:bg-stone-200/80 border border-stone-200/80 rounded-xl transition-colors min-h-[40px] cursor-pointer tabular-nums"
-            >
-              {tx(`สารบัญวิชา (${activeSubject.topics.length})`, `Syllabus (${activeSubject.topics.length})`)}
+              <PlusCircle className="w-4 h-4 text-white" strokeWidth={1.5} />
+              <span>{tx('เพิ่มคาบสอน', 'Add session')}</span>
             </button>
 
             {onNavigateToSchedule && (
               <button
                 onClick={onNavigateToSchedule}
-                className="px-4 py-2.5 text-xs font-medium text-[#1F1B16] bg-stone-100 hover:bg-stone-200/80 border border-stone-200/80 rounded-xl transition-colors min-h-[40px] cursor-pointer inline-flex items-center gap-1.5"
+                className="px-4 py-2.5 text-xs font-semibold text-[#001B48] bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 rounded-xl transition-colors min-h-[40px] cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Calendar className="w-4 h-4 text-[#5E554A]" strokeWidth={1.5} />
+                <Calendar className="w-4 h-4 text-[#0B48A1]" strokeWidth={1.5} />
                 <span>{tx('ตารางสอน', 'Schedule')}</span>
               </button>
             )}
@@ -163,13 +158,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex items-center gap-2.5">
               <span className="inline-flex rounded-full h-2.5 w-2.5 bg-amber-600 shrink-0" />
               <div>
-                <h3 className="text-sm font-semibold text-[#1F1B16] flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-[#001B48] flex items-center gap-2">
                   <span>{tx('คาบเรียนที่ถึงเวลาแล้ว (รอยืนยัน)', 'Completed sessions pending confirmation')}</span>
                   <span className="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300/80 text-[11px] font-medium tabular-nums rounded-md">
                     {pendingSchedulePlans.length} {tx('คาบ', 'sessions')}
                   </span>
                 </h3>
-                <p className="text-xs text-[#5E554A] mt-0.5">
+                <p className="text-xs text-slate-600 mt-0.5">
                   {tx(
                     'ระบบตรวจพบคาบที่เลยเวลาแล้ว กดยืนยันเพื่อบันทึกเป็นคาบจริงและอัปเดตสารบัญทันที',
                     'Past scheduled sessions detected. Confirm to convert to real lessons and update syllabus.'
@@ -209,7 +204,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-slate-900 text-sm">{studentNames}</span>
+                      <span className="font-semibold text-[#001B48] text-sm">{studentNames}</span>
                       <span className="px-2 py-0.5 bg-blue-100 text-blue-900 rounded-md font-bold text-[11px]">
                         {course.name}
                       </span>
@@ -233,17 +228,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all"
                       title={tx('ยืนยันว่าสอนแล้ว และแปลงเป็นคาบจริงทันที', 'Confirm taught and convert to lesson')}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{tx('✅ ยืนยันว่าสอนแล้ว (1-Click)', 'Confirm Taught')}</span>
+                      <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>{tx('ยืนยันว่าสอนแล้ว', 'Confirm Taught')}</span>
                     </button>
 
                     <button
                       onClick={() => onOpenLessonModal(plan.id)}
-                      className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 transition-all"
+                      className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer active:scale-95 transition-colors"
                       title={tx('เปิดหน้าบันทึกเพื่อปรับแก้เนื้อหา ให้คะแนน หรือใส่การบ้าน', 'Edit details, homework or score')}
                     >
-                      <Edit2 className="w-3.5 h-3.5 text-blue-600" />
-                      <span>{tx('✏️ ใส่การบ้าน/ปรับแก้', 'Edit/Homework')}</span>
+                      <Edit2 className="w-3.5 h-3.5 text-[#0B48A1]" strokeWidth={1.5} />
+                      <span>{tx('ใส่การบ้าน / ปรับแก้', 'Edit / Homework')}</span>
                     </button>
 
                     <button
@@ -349,61 +344,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
       })()}
 
-      {/* 21st.dev Metric Bento Strip - Crisp Tabular Numbers, Zero Fluff */}
+      {/* Quantitative Metric Strip - Crisp Tabular Numbers */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-        <SpotlightCard
-          spotlightColor="rgba(255, 122, 0, 0.08)"
-          className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs hover:border-[#FF7A00]/40 transition-colors"
-        >
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold tracking-tight text-slate-600">
+            <span className="text-xs font-semibold text-slate-600">
               {tx('ชั่วโมงสอนสะสม', 'Teaching Hours')}
             </span>
             <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200/60 flex items-center justify-center">
-              <Clock className="w-4 h-4 text-[#FF7A00]" />
+              <Clock className="w-4 h-4 text-[#FF7A00]" strokeWidth={1.5} />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
             <NumberTicker value={totalHoursNum} decimals={1} />
             <span className="text-xs font-normal text-slate-400 ml-1.5">{tx('ชม.', 'hrs')}</span>
           </div>
-        </SpotlightCard>
+        </div>
 
-        <SpotlightCard
-          spotlightColor="rgba(0, 27, 72, 0.08)"
-          className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs hover:border-[#001B48]/30 transition-colors"
-        >
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold tracking-tight text-slate-600">
+            <span className="text-xs font-semibold text-slate-600">
               {tx('คาบที่บันทึกแล้ว', 'Recorded Sessions')}
             </span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200/60 flex items-center justify-center">
-              <BookOpen className="w-4 h-4 text-[#001B48]" />
+              <BookOpen className="w-4 h-4 text-[#0B48A1]" strokeWidth={1.5} />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
             <NumberTicker value={totalLessons} />
             <span className="text-xs font-normal text-slate-400 ml-1.5">{tx('คาบ', 'sessions')}</span>
           </div>
-        </SpotlightCard>
+        </div>
 
-        <SpotlightCard
-          spotlightColor="rgba(16, 185, 129, 0.08)"
-          className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-2xs hover:border-emerald-300 transition-colors"
-        >
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-bold tracking-tight text-slate-600">
+            <span className="text-xs font-semibold text-slate-600">
               {tx('นักเรียนในระบบ', 'Active Students')}
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/60 flex items-center justify-center">
-              <Users className="w-4 h-4 text-emerald-600" />
+              <Users className="w-4 h-4 text-emerald-600" strokeWidth={1.5} />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
+          <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
             <NumberTicker value={students.length} />
             <span className="text-xs font-normal text-slate-400 ml-1.5">{tx('คน', 'students')}</span>
           </div>
-        </SpotlightCard>
+        </div>
       </section>
 
       {/* Student Roster - Clickable Cards, Direct Navigation without Duplicate Buttons */}
@@ -488,7 +474,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="flex justify-between text-[11px] text-slate-500">
                         <span>{tx('ความคืบหน้า', 'Progress')}</span>
                         <span className="font-mono tabular-nums font-bold text-slate-800">
-                          {completedCount}/{totalSubtopics} ({percent}%)
+                          {completedCount}/{stTotalSubtopics} ({percent}%)
                         </span>
                       </div>
                       <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
@@ -714,8 +700,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
                         {tx('การบ้าน:', 'HW:')} {les.homework.title} (
                         {les.homework.status === 'submitted'
-                          ? tx('ส่งแล้ว ✅', 'Done ✅')
-                          : tx('รอส่ง ⏳', 'Pending ⏳')}
+                          ? tx('ส่งแล้ว', 'Done')
+                          : tx('รอส่ง', 'Pending')}
                         )
                       </span>
                     </div>

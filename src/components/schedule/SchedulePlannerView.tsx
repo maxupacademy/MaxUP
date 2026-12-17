@@ -2,62 +2,56 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { formatSafePreviewText } from '../../lib/contentGuards';
 import { useLanguage } from '../../context/LanguageContext';
-import { SpotlightCard } from '../ui/SpotlightCard';
 import { NumberTicker } from '../ui/NumberTicker';
 import { StudySchedulePlan } from '../../types';
-import { StudentGroupSelector } from '../common/StudentGroupSelector';
-import { HierarchicalTopicSelector } from '../common/HierarchicalTopicSelector';
 import {
   Calendar,
   Clock,
   BookOpen,
   Plus,
   CheckCircle,
-  X,
   Edit2,
   Trash2,
   ExternalLink,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
   Users,
-  Check,
-  AlertCircle,
   FolderOpen,
-  Search,
   CalendarDays,
   LayoutGrid,
   CreditCard,
-  QrCode,
   CheckCircle2,
-  Upload,
   Printer,
+  PenTool,
+  Info,
 } from 'lucide-react';
 import { PromptPayPaymentModal } from '../payment/PromptPayPaymentModal';
 import { MathText } from '../ui/MathText';
 
-export const SchedulePlannerView: React.FC = () => {
+interface SchedulePlannerViewProps {
+  onOpenSessionModal?: (options?: {
+    planId?: string;
+    editPlan?: StudySchedulePlan;
+    date?: string;
+    sessionType?: 'completed' | 'upcoming';
+  }) => void;
+}
+
+export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
+  onOpenSessionModal,
+}) => {
   const {
     currentUserRole,
     currentUser,
     students,
     courses,
     activeCourseId,
-    setActiveCourseId,
-    activeCourse,
     schedulePlans,
     pendingSchedulePlans,
-    addSchedulePlan,
-    updateSchedulePlan,
     deleteSchedulePlan,
     toggleSchedulePlanStatus,
     completeSchedulePlanAndLogLesson,
-    addLesson,
-    deleteLesson,
     lessons,
-    teacherPromptPay,
-    setTeacherPromptPay,
-    confirmSchedulePayment,
   } = useApp();
 
   const { tx } = useLanguage();
@@ -72,52 +66,10 @@ export const SchedulePlannerView: React.FC = () => {
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
 
-  // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<StudySchedulePlan | null>(null);
-
   // Payment Modal State
   const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<StudySchedulePlan | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Form Fields
-  const [formCourseId, setFormCourseId] = useState<string>(activeCourseId);
-  const [formStudentId, setFormStudentId] = useState<string>('all');
-  const [formStudentIds, setFormStudentIds] = useState<string[]>([]);
-  const [formGroupId, setFormGroupId] = useState<string | undefined>(undefined);
-  const [formTitle, setFormTitle] = useState('');
-  const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
-  const [formStartTime, setFormStartTime] = useState('17:00');
-  const [formEndTime, setFormEndTime] = useState('19:00');
-  const [formSelectedSubtopicIds, setFormSelectedSubtopicIds] = useState<string[]>([]);
-  const [formDescription, setFormDescription] = useState('');
-  const [formPrepNote, setFormPrepNote] = useState('');
-  const [formDriveUrl, setFormDriveUrl] = useState('');
-  const [formError, setFormError] = useState('');
-  const [syllabusSearch, setSyllabusSearch] = useState('');
-  const [formLogAsLesson, setFormLogAsLesson] = useState<boolean>(false);
-
-  // Form Payment Fields
-  const [formEnablePayment, setFormEnablePayment] = useState<boolean>(true);
-  const [formPriceAmount, setFormPriceAmount] = useState<string>('500');
-  const [formPromptPayNumber, setFormPromptPayNumber] = useState<string>(teacherPromptPay?.number || '0812345678');
-  const [formPromptPayName, setFormPromptPayName] = useState<string>(teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
-  const [formPromptPayQrUrl, setFormPromptPayQrUrl] = useState<string>(teacherPromptPay?.qrUrl || '');
-
-  // Calculate duration in hours
-  const calculateHours = (start: string, end: string): number => {
-    try {
-      const [sh, sm] = start.split(':').map(Number);
-      const [eh, em] = end.split(':').map(Number);
-      const diff = (eh * 60 + em) - (sh * 60 + sm);
-      return diff > 0 ? parseFloat((diff / 60).toFixed(1)) : 2.0;
-    } catch {
-      return 2.0;
-    }
-  };
-
-  const selectedCourse = courses.find((c) => c.id === formCourseId) || courses[0] || activeCourse;
 
   // Combine schedulePlans with any recorded lessons (Two-Way Sync Fallback & Completeness)
   const unifiedSchedulePlans = React.useMemo(() => {
@@ -245,204 +197,15 @@ export const SchedulePlannerView: React.FC = () => {
     .reduce((sum, p) => sum + (p.priceAmount || 0), 0);
 
   const handleOpenAdd = () => {
-    setEditingPlan(null);
-    setFormCourseId(activeCourseId || courses[0]?.id || '');
-    setFormStudentId(students[0]?.id || 'all');
-    setFormStudentIds(students[0]?.id ? [students[0].id] : []);
-    setFormGroupId(undefined);
-    setFormTitle('คาบเรียนที่ ' + (schedulePlans.length + 1));
-    const nextDate = new Date();
-    nextDate.setDate(nextDate.getDate() + 1);
-    setFormDate(nextDate.toISOString().split('T')[0]);
-    setFormStartTime('17:00');
-    setFormEndTime('19:00');
-    setFormSelectedSubtopicIds([]);
-    setFormDescription('');
-    setFormPrepNote('เตรียมเอกสารและอุปกรณ์จดบันทึกให้พร้อม');
-    setFormDriveUrl('');
-    setFormError('');
-    setSyllabusSearch('');
-
-    // Default payment: 2.0 hrs * 250 = 500, teacher can edit freely!
-    setFormEnablePayment(true);
-    setFormPriceAmount('500');
-    setFormPromptPayNumber(teacherPromptPay?.number || '0812345678');
-    setFormPromptPayName(teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
-    setFormPromptPayQrUrl(teacherPromptPay?.qrUrl || '');
-    setFormLogAsLesson(false);
-
-    setIsModalOpen(true);
+    onOpenSessionModal?.();
   };
 
   const handleOpenAddForDate = (dateStr: string) => {
-    setEditingPlan(null);
-    setFormCourseId(activeCourseId || courses[0]?.id || '');
-    setFormStudentId(students[0]?.id || 'all');
-    setFormStudentIds(students[0]?.id ? [students[0].id] : []);
-    setFormGroupId(undefined);
-    setFormTitle('คาบเรียนที่ ' + (schedulePlans.length + 1));
-    setFormDate(dateStr);
-    setFormStartTime('17:00');
-    setFormEndTime('19:00');
-    setFormSelectedSubtopicIds([]);
-    setFormDescription('');
-    setFormPrepNote('เตรียมเอกสารและอุปกรณ์จดบันทึกให้พร้อม');
-    setFormDriveUrl('');
-    setFormError('');
-    setSyllabusSearch('');
-
-    setFormEnablePayment(true);
-    setFormPriceAmount('500');
-    setFormPromptPayNumber(teacherPromptPay?.number || '0812345678');
-    setFormPromptPayName(teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
-    setFormPromptPayQrUrl(teacherPromptPay?.qrUrl || '');
-    const todayStr = new Date().toISOString().split('T')[0];
-    setFormLogAsLesson(dateStr <= todayStr);
-
-    setIsModalOpen(true);
+    onOpenSessionModal?.({ date: dateStr });
   };
 
   const handleOpenEdit = (plan: StudySchedulePlan) => {
-    setEditingPlan(plan);
-    setFormCourseId(plan.courseId);
-    setFormStudentId(plan.studentId);
-    setFormStudentIds(plan.studentIds && plan.studentIds.length > 0 ? plan.studentIds : plan.studentId !== 'all' ? [plan.studentId] : []);
-    setFormGroupId(plan.groupId);
-    setFormTitle(plan.title);
-    setFormDate(plan.date);
-    setFormStartTime(plan.startTime);
-    setFormEndTime(plan.endTime);
-    setFormSelectedSubtopicIds(plan.plannedSubtopicIds || []);
-    setFormDescription(plan.plannedContentDescription || '');
-    setFormPrepNote(plan.preparationNote || '');
-    setFormDriveUrl(plan.googleDriveUrl || '');
-    setFormError('');
-    setSyllabusSearch('');
-
-    setFormEnablePayment(plan.priceAmount !== undefined && plan.priceAmount > 0);
-    setFormPriceAmount(String(plan.priceAmount || Math.round(plan.durationHours * 250)));
-    setFormPromptPayNumber(plan.promptPayNumber || teacherPromptPay?.number || '0812345678');
-    setFormPromptPayName(plan.promptPayAccountName || teacherPromptPay?.name || 'อาจารย์แม็ก (MaxUp)');
-    setFormPromptPayQrUrl(plan.promptPayQrUrl || '');
-    setFormLogAsLesson(plan.status === 'completed');
-
-    setIsModalOpen(true);
-  };
-
-  const toggleSubtopicSelect = (subId: string, subName: string) => {
-    const cleanSubName = subName.replace(/^\d+(\.\d+)+\s*/, '');
-    setFormSelectedSubtopicIds((prev) => {
-      const exists = prev.includes(subId);
-      const next = exists ? prev.filter((id) => id !== subId) : [...prev, subId];
-
-      // Auto update description if empty or updating
-      if (!exists && !formDescription) {
-        setFormDescription(`เรียนหัวข้อ: ${cleanSubName}`);
-      } else if (!exists && formDescription) {
-        setFormDescription((prevDesc) => prevDesc + `, ${cleanSubName}`);
-      }
-
-      return next;
-    });
-  };
-
-  const toggleChapterSelect = (chapter: { id: string; name: string; subtopics: { id: string; name: string }[] }) => {
-    const subIds = (chapter.subtopics || []).map((s) => s.id);
-    const allSelected = subIds.length > 0 && subIds.every((id) => formSelectedSubtopicIds.includes(id));
-
-    if (allSelected) {
-      setFormSelectedSubtopicIds((prev) => prev.filter((id) => !subIds.includes(id)));
-    } else {
-      setFormSelectedSubtopicIds((prev) => Array.from(new Set([...prev, ...subIds])));
-      if (!formDescription) {
-        setFormDescription(`เรียนบท: ${chapter.name}`);
-      } else if (!formDescription.includes(chapter.name)) {
-        setFormDescription((prev) => `${prev}, ${chapter.name}`);
-      }
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError('');
-
-    if (!formTitle.trim()) {
-      setFormError('กรุณากรอกชื่อคาบเรียน');
-      return;
-    }
-    if (!formDate) {
-      setFormError('กรุณาเลือกวันที่เรียน');
-      return;
-    }
-
-    const duration = calculateHours(formStartTime, formEndTime);
-    const parsedAmount = formEnablePayment ? parseFloat(formPriceAmount) || 0 : undefined;
-
-    // Save promptpay preferences for teacher
-    if (formEnablePayment && formPromptPayNumber) {
-      setTeacherPromptPay({
-        number: formPromptPayNumber.trim(),
-        name: formPromptPayName.trim() || 'อาจารย์แม็ก (MaxUp)',
-        qrUrl: formPromptPayQrUrl.trim(),
-      });
-    }
-
-    if (editingPlan) {
-      updateSchedulePlan({
-        ...editingPlan,
-        courseId: formCourseId,
-        studentId: formStudentIds.length > 0 ? formStudentIds[0] : formStudentId,
-        studentIds: formStudentIds,
-        groupId: formGroupId,
-        title: formTitle.trim(),
-        date: formDate,
-        startTime: formStartTime,
-        endTime: formEndTime,
-        durationHours: duration,
-        plannedSubtopicIds: formSelectedSubtopicIds,
-        plannedContentDescription: formDescription.trim(),
-        preparationNote: formPrepNote.trim(),
-        googleDriveUrl: formDriveUrl.trim(),
-        status: formLogAsLesson ? 'completed' : editingPlan.status,
-        priceAmount: parsedAmount,
-        promptPayNumber: formEnablePayment ? formPromptPayNumber.trim() : undefined,
-        promptPayAccountName: formEnablePayment ? formPromptPayName.trim() : undefined,
-        promptPayQrUrl: formEnablePayment ? formPromptPayQrUrl.trim() : undefined,
-      });
-      if (formLogAsLesson) {
-        completeSchedulePlanAndLogLesson(editingPlan.id);
-        setToastMessage('✓ บันทึกคาบเรียนจริง และอัปเดตสารบัญเรียบร้อยแล้ว!');
-        setTimeout(() => setToastMessage(null), 4000);
-      }
-    } else {
-      addSchedulePlan({
-        courseId: formCourseId,
-        studentId: formStudentIds.length > 0 ? formStudentIds[0] : formStudentId,
-        studentIds: formStudentIds,
-        groupId: formGroupId,
-        title: formTitle.trim(),
-        date: formDate,
-        startTime: formStartTime,
-        endTime: formEndTime,
-        durationHours: duration,
-        plannedSubtopicIds: formSelectedSubtopicIds,
-        plannedContentDescription: formDescription.trim(),
-        preparationNote: formPrepNote.trim(),
-        googleDriveUrl: formDriveUrl.trim(),
-        status: formLogAsLesson ? 'completed' : 'upcoming',
-        priceAmount: parsedAmount,
-        promptPayNumber: formEnablePayment ? formPromptPayNumber.trim() : undefined,
-        promptPayAccountName: formEnablePayment ? formPromptPayName.trim() : undefined,
-        promptPayQrUrl: formEnablePayment ? formPromptPayQrUrl.trim() : undefined,
-        paymentStatus: formEnablePayment ? 'pending' : undefined,
-      });
-      if (formLogAsLesson) {
-        setToastMessage('✓ สร้างตารางเรียน พร้อมบันทึกเป็นคาบเรียนจริงและอัปเดตสารบัญเรียบร้อยแล้ว!');
-        setTimeout(() => setToastMessage(null), 4000);
-      }
-    }
-
-    setIsModalOpen(false);
+    onOpenSessionModal?.({ editPlan: plan });
   };
 
   const handleMarkAsCompletedAndLog = (plan: StudySchedulePlan) => {
@@ -469,7 +232,7 @@ export const SchedulePlannerView: React.FC = () => {
 
       {/* Printable Sheet Header (Visible only when printed or exported to PDF) */}
       <div className="hidden print:block mb-6 p-4 border-b-2 border-slate-800 text-center">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+        <h1 className="text-2xl font-bold text-[#001B48] tracking-tight">
           MaxUp Academy · ตารางเรียนและแผนการสอน
         </h1>
         <p className="text-xs text-slate-600 mt-1">
@@ -514,91 +277,79 @@ export const SchedulePlannerView: React.FC = () => {
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-1.5 px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs cursor-pointer transition-all active:scale-98"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer transition-colors min-h-[40px]"
             >
-              <Printer className="w-4 h-4 text-slate-700" />
-              <span>{tx('พิมพ์ตารางเรียน', 'Print Schedule')}</span>
+              <Printer className="w-4 h-4 text-slate-600" strokeWidth={1.5} />
+              <span>{tx('พิมพ์ตารางเรียน', 'Print')}</span>
             </button>
             {currentUserRole === 'admin' && (
               <button
                 type="button"
                 onClick={handleOpenAdd}
-                className="flex items-center gap-2 px-4 py-2.5 bg-[#0B48A1] hover:bg-[#003580] text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-all active:scale-98"
+                className="flex items-center gap-1.5 px-4 py-2 bg-[#FF7A00] hover:bg-[#F55D00] text-white rounded-xl text-xs font-semibold cursor-pointer transition-colors active:scale-[0.98] min-h-[40px]"
               >
-                <Plus className="w-4 h-4 text-amber-400" />
-                <span>{tx('เพิ่มตารางเรียน', 'Add Session')}</span>
+                <Plus className="w-4 h-4" strokeWidth={1.5} />
+                <span>{tx('เพิ่มคาบเรียน', 'Add session')}</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* 21st.dev Quantitative Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 print:hidden">
-          <SpotlightCard
-            spotlightColor="rgba(30, 58, 138, 0.1)"
-            className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80"
-          >
+        {/* Compact Quantitative Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-slate-100 print:hidden">
+          <div className="bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl border border-slate-200/80">
             <span className="text-[11px] text-slate-500 block">
-              {tx('คาบที่กำลังจะมาถึง', 'Upcoming Sessions')}
+              {tx('คาบตามแผน', 'Upcoming')}
             </span>
-            <span className="text-xl font-black text-slate-900 font-mono">
+            <span className="text-lg font-semibold text-[#001B48] font-mono tabular-nums">
               <NumberTicker value={upcomingCount} /> {tx('คาบ', '')}
             </span>
-          </SpotlightCard>
-          <SpotlightCard
-            spotlightColor="rgba(245, 158, 11, 0.12)"
-            className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80"
-          >
+          </div>
+          <div className="bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl border border-slate-200/80">
             <span className="text-[11px] text-slate-500 block">
-              {tx('ชั่วโมงเรียนตามแผน', 'Planned Hours')}
+              {tx('ชั่วโมงตามแผน', 'Planned hours')}
             </span>
-            <span className="text-xl font-black text-amber-700 font-mono">
+            <span className="text-lg font-semibold text-[#FF7A00] font-mono tabular-nums">
               <NumberTicker value={parseFloat(totalPlannedHours) || 0} decimals={1} /> {tx('ชม.', 'h')}
             </span>
-          </SpotlightCard>
-          <SpotlightCard
-            spotlightColor="rgba(239, 68, 68, 0.1)"
-            className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80"
-          >
+          </div>
+          <div className="bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl border border-slate-200/80">
             <span className="text-[11px] text-slate-500 block">
-              {tx('สลิปที่รอตรวจสอบ', 'Pending Slips')}
+              {tx('สลิปรอตรวจ', 'Pending slips')}
             </span>
             <div className="flex items-center gap-1.5">
               <span
-                className={`text-xl font-black font-mono ${
+                className={`text-lg font-semibold font-mono tabular-nums ${
                   pendingSlipsCount > 0 ? 'text-red-600' : 'text-slate-700'
                 }`}
               >
                 <NumberTicker value={pendingSlipsCount} />
               </span>
               {pendingSlipsCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[9px] font-bold animate-pulse">
+                <span className="px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold">
                   {tx('รอตรวจ', 'Review')}
                 </span>
               )}
             </div>
-          </SpotlightCard>
-          <SpotlightCard
-            spotlightColor="rgba(16, 185, 129, 0.12)"
-            className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80"
-          >
+          </div>
+          <div className="bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl border border-slate-200/80">
             <span className="text-[11px] text-slate-500 block">
-              {tx('ยอดชำระแล้วทั้งหมด', 'Total Verified')}
+              {tx('ยอดชำระแล้ว', 'Verified paid')}
             </span>
-            <span className="text-xl font-black text-emerald-700 font-mono">
+            <span className="text-lg font-semibold text-emerald-700 font-mono tabular-nums">
               ฿{totalPaidAmount.toLocaleString()}
             </span>
-          </SpotlightCard>
+          </div>
         </div>
 
         {/* Pending Session Confirmations for Admin */}
         {currentUserRole === 'admin' && pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
-          <div className="bg-gradient-to-r from-amber-500/10 via-amber-50/70 to-emerald-500/10 border-2 border-amber-400/80 rounded-2xl p-4 shadow-xs print:hidden">
+          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 print:hidden">
             <div className="flex items-center justify-between gap-3 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping inline-block" />
-                <h4 className="text-xs font-black text-slate-900">
-                  {tx('🔔 คาบเรียนที่เลยเวลาแล้ว (รอคุณครูกดยืนยันว่าสอนแล้ว)', 'Sessions awaiting confirmation')} ({pendingSchedulePlans.length})
+                <Clock className="w-4 h-4 text-amber-700 shrink-0" strokeWidth={1.5} />
+                <h4 className="text-xs font-semibold text-[#001B48]">
+                  {tx('คาบเรียนที่เลยเวลาแล้ว (รอคุณครูกดยืนยันว่าสอนแล้ว)', 'Sessions awaiting confirmation')} ({pendingSchedulePlans.length})
                 </h4>
               </div>
             </div>
@@ -614,8 +365,8 @@ export const SchedulePlannerView: React.FC = () => {
                 return (
                   <div key={plan.id} className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div>
-                      <span className="font-bold text-slate-900">{studentNames}</span>
-                      <span className="text-slate-500 font-mono text-[11px] ml-2">
+                      <span className="font-semibold text-[#001B48]">{studentNames}</span>
+                      <span className="text-slate-500 font-mono tabular-nums text-[11px] ml-2">
                         {plan.date} ({plan.startTime} - {plan.endTime})
                       </span>
                       {plan.plannedContentDescription && (
@@ -625,10 +376,10 @@ export const SchedulePlannerView: React.FC = () => {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => handleMarkAsCompletedAndLog(plan)}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all"
+                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs flex items-center gap-1 cursor-pointer active:scale-95 transition-colors"
                       >
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        <span>{tx('✅ ยืนยันว่าสอนแล้ว (1-Click)', 'Confirm Taught')}</span>
+                        <CheckCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        <span>{tx('ยืนยันว่าสอนแล้ว', 'Confirm Taught')}</span>
                       </button>
                       <button
                         onClick={() => toggleSchedulePlanStatus(plan.id, 'cancelled')}
@@ -650,7 +401,7 @@ export const SchedulePlannerView: React.FC = () => {
             <select
               value={filterCourseId}
               onChange={(e) => setFilterCourseId(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30"
             >
               <option value="all">{tx('ทุกคอร์สเรียน', 'All Courses')}</option>
               {courses.map((c) => (
@@ -665,7 +416,7 @@ export const SchedulePlannerView: React.FC = () => {
             <select
               value={filterStudentId}
               onChange={(e) => setFilterStudentId(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0B48A1]/30"
             >
               <option value="all">{tx('นักเรียนทุกคน', 'All Students')}</option>
               {students.map((s) => (
@@ -682,9 +433,9 @@ export const SchedulePlannerView: React.FC = () => {
               <button
                 key={st}
                 onClick={() => setFilterStatus(st)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                   filterStatus === st
-                    ? 'bg-white text-slate-900 shadow-2xs'
+                    ? 'bg-white text-[#001B48] shadow-2xs'
                     : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
@@ -697,42 +448,44 @@ export const SchedulePlannerView: React.FC = () => {
             ))}
           </div>
 
-          {/* Payment Status Filter */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-            {(['all', 'slip_uploaded', 'paid', 'pending'] as const).map((ps) => (
-              <button
-                key={ps}
-                onClick={() => setFilterPayment(ps)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  filterPayment === ps
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {ps === 'all' && <span>{tx('การเงินทั้งหมด', 'All Payments')}</span>}
-                {ps === 'slip_uploaded' && (
-                  <>
-                    <span>{tx('รอตรวจสลิป', 'Verifying')}</span>
-                    {pendingSlipsCount > 0 && (
-                      <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[9px] flex items-center justify-center font-bold">
-                        {pendingSlipsCount}
-                      </span>
-                    )}
-                  </>
-                )}
-                {ps === 'paid' && <span>{tx('ชำระแล้ว', 'Paid')}</span>}
-                {ps === 'pending' && <span>{tx('รอชำระ', 'Unpaid')}</span>}
-              </button>
-            ))}
-          </div>
+          {/* Payment Status Filter (only shown when payment records exist) */}
+          {(pendingSlipsCount > 0 || totalPaidAmount > 0 || filterPayment !== 'all') && (
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              {(['all', 'slip_uploaded', 'paid', 'pending'] as const).map((ps) => (
+                <button
+                  key={ps}
+                  onClick={() => setFilterPayment(ps)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
+                    filterPayment === ps
+                      ? 'bg-white text-[#001B48] shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {ps === 'all' && <span>{tx('การเงินทั้งหมด', 'All Payments')}</span>}
+                  {ps === 'slip_uploaded' && (
+                    <>
+                      <span>{tx('รอตรวจสลิป', 'Verifying')}</span>
+                      {pendingSlipsCount > 0 && (
+                        <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[9px] flex items-center justify-center font-semibold">
+                          {pendingSlipsCount}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {ps === 'paid' && <span>{tx('ชำระแล้ว', 'Paid')}</span>}
+                  {ps === 'pending' && <span>{tx('รอชำระ', 'Unpaid')}</span>}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* View Mode Toggle: Calendar Grid vs Card Timeline */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl ml-auto">
             <button
               onClick={() => setViewMode('calendar')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                 viewMode === 'calendar'
-                  ? 'bg-slate-900 text-white shadow-2xs'
+                  ? 'bg-[#001B48] text-white'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -740,14 +493,15 @@ export const SchedulePlannerView: React.FC = () => {
                 className={`w-3.5 h-3.5 ${
                   viewMode === 'calendar' ? 'text-amber-400' : 'text-slate-500'
                 }`}
+                strokeWidth={1.5}
               />
               <span>{tx('ปฏิทิน', 'Calendar')}</span>
             </button>
             <button
               onClick={() => setViewMode('cards')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                 viewMode === 'cards'
-                  ? 'bg-slate-900 text-white shadow-2xs'
+                  ? 'bg-[#001B48] text-white'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -755,6 +509,7 @@ export const SchedulePlannerView: React.FC = () => {
                 className={`w-3.5 h-3.5 ${
                   viewMode === 'cards' ? 'text-amber-400' : 'text-slate-500'
                 }`}
+                strokeWidth={1.5}
               />
               <span>{tx('การ์ด', 'Cards')}</span>
             </button>
@@ -766,9 +521,9 @@ export const SchedulePlannerView: React.FC = () => {
       {viewMode === 'calendar' ? (
         <div className="space-y-4">
           {/* Calendar Month Container */}
-          <div className="bg-white border border-amber-900/10 rounded-2xl shadow-2xs overflow-hidden">
+          <div className="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden">
             {/* Month Header & Controls */}
-            <div className="px-5 py-4 bg-gradient-to-r from-[#FFFDF7] to-amber-50/40 border-b border-amber-100/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
@@ -1012,7 +767,7 @@ export const SchedulePlannerView: React.FC = () => {
             const inspectPlans = visiblePlans.filter((p) => p.date === activeInspectDate);
 
             return (
-              <div className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs space-y-4">
+              <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
                     <span className="p-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200">
@@ -1048,8 +803,8 @@ export const SchedulePlannerView: React.FC = () => {
                 </div>
 
                 {inspectPlans.length === 0 ? (
-                  <div className="text-center py-6 border border-dashed border-slate-200 rounded-xl bg-[#FFFDF7]">
-                    <div className="text-2xl mb-1">📅</div>
+                  <div className="text-center py-6 border border-dashed border-slate-200 rounded-xl bg-[#F8FAFC]">
+                    <Calendar className="w-6 h-6 text-slate-400 mx-auto mb-1.5" strokeWidth={1.5} />
                     <p className="text-xs text-slate-500">
                       ไม่มีคาบเรียนในวันที่เลือก สามารถคลิกวันที่อื่นๆ บนปฏิทินเพื่อดูแผนการสอน
                     </p>
@@ -1072,8 +827,8 @@ export const SchedulePlannerView: React.FC = () => {
                       return (
                         <div
                           key={plan.id}
-                          className={`bg-[#FFFDF7] border rounded-2xl p-4 shadow-2xs space-y-3 transition-all relative ${
-                            isCompleted ? 'border-emerald-200 bg-emerald-50/10' : 'border-amber-900/15'
+                          className={`bg-white border rounded-2xl p-4 shadow-2xs space-y-3 transition-colors relative ${
+                            isCompleted ? 'border-emerald-200 bg-emerald-50/10' : 'border-slate-200/80'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -1095,7 +850,7 @@ export const SchedulePlannerView: React.FC = () => {
                                   : 'bg-amber-100 text-amber-900'
                               }`}
                             >
-                              {isCompleted ? '✓ สอนแล้ว' : '⏳ ตามแผน'}
+                              {isCompleted ? 'สอนแล้ว' : 'ตามแผน'}
                             </span>
                           </div>
 
@@ -1131,7 +886,7 @@ export const SchedulePlannerView: React.FC = () => {
                           {/* Preparation Note */}
                           {plan.preparationNote && (
                             <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200/60 rounded-xl p-2 flex items-start gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                              <Info className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.5} />
                               <div>
                                 <span className="font-semibold block text-[10px]">เตรียมตัวก่อนเรียน:</span>
                                 <span>{plan.preparationNote}</span>
@@ -1157,25 +912,25 @@ export const SchedulePlannerView: React.FC = () => {
 
                           {/* Payment & PromptPay Strip */}
                           {plan.priceAmount !== undefined && plan.priceAmount > 0 && (
-                            <div className="flex items-center justify-between p-2.5 bg-gradient-to-r from-blue-50/70 to-amber-50/50 border border-blue-200/80 rounded-xl text-xs gap-2">
+                            <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs gap-2">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <CreditCard className="w-4 h-4 text-blue-900 shrink-0" />
-                                <span className="font-bold text-slate-900 font-mono">
+                                <CreditCard className="w-4 h-4 text-[#0B48A1] shrink-0" strokeWidth={1.5} />
+                                <span className="font-semibold text-[#001B48] font-mono tabular-nums">
                                   ฿{plan.priceAmount.toLocaleString()}
                                 </span>
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${
                                     plan.paymentStatus === 'paid'
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : plan.paymentStatus === 'slip_uploaded'
-                                      ? 'bg-blue-100 text-blue-900 border border-blue-300'
+                                      ? 'bg-blue-100 text-[#0B48A1] border border-blue-200'
                                       : 'bg-amber-100 text-amber-900'
                                   }`}
                                 >
                                   {plan.paymentStatus === 'paid'
-                                    ? '✓ ชำระแล้ว'
+                                    ? 'ชำระแล้ว'
                                     : plan.paymentStatus === 'slip_uploaded'
-                                    ? '🔔 แนบสลิปแล้ว (รอตรวจ)'
+                                    ? 'แนบสลิปแล้ว (รอตรวจ)'
                                     : 'รอชำระเงิน'}
                                 </span>
                               </div>
@@ -1186,12 +941,12 @@ export const SchedulePlannerView: React.FC = () => {
                                   setSelectedPaymentPlan(plan);
                                   setIsPaymentModalOpen(true);
                                 }}
-                                className="px-2.5 py-1 text-[11px] font-bold text-blue-900 hover:text-white bg-white hover:bg-blue-900 border border-blue-200 rounded-lg transition-all cursor-pointer shadow-2xs shrink-0 flex items-center gap-1 print:hidden"
+                                className="px-2.5 py-1 text-[11px] font-semibold text-[#0B48A1] hover:text-white bg-white hover:bg-[#0B48A1] border border-blue-200 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1 print:hidden"
                               >
                                 {currentUserRole === 'admin' && plan.paymentStatus === 'slip_uploaded' ? (
                                   <>
-                                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping inline-block" />
-                                    <span>ตรวจสลิป & ยืนยัน</span>
+                                    <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block" />
+                                    <span>ตรวจสลิป &amp; ยืนยัน</span>
                                   </>
                                 ) : currentUserRole === 'admin' ? (
                                   <span>ตรวจสลิป / จัดการเงิน</span>
@@ -1226,8 +981,8 @@ export const SchedulePlannerView: React.FC = () => {
                                   className="flex items-center gap-1.5 font-bold px-2.5 py-1.5 rounded-lg transition-all cursor-pointer text-xs text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs"
                                   title="คลิกเพื่อบันทึกเป็นคาบเรียนจริง และอัปเดตสารบัญให้น้องทันที"
                                 >
-                                  <CheckCircle className="w-3.5 h-3.5" />
-                                  <span>✍️ บันทึกเป็นคาบเรียนจริง & อัปเดตสารบัญ</span>
+                                  <CheckCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                  <span>บันทึกเป็นคาบเรียนจริง &amp; อัปเดตสารบัญ</span>
                                 </button>
                               )}
 
@@ -1261,9 +1016,9 @@ export const SchedulePlannerView: React.FC = () => {
       ) : (
         /* View Mode: Card Timeline List */
         visiblePlans.length === 0 ? (
-          <div className="bg-white border border-dashed border-amber-200 rounded-2xl p-10 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center mx-auto text-xl">
-              📅
+          <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-[#0B48A1] flex items-center justify-center mx-auto">
+              <Calendar className="w-6 h-6" strokeWidth={1.5} />
             </div>
             <h3 className="text-base font-bold text-slate-800">ยังไม่มีตารางเรียนล่วงหน้า</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -1290,8 +1045,8 @@ export const SchedulePlannerView: React.FC = () => {
               return (
                 <div
                   key={plan.id}
-                  className={`bg-white border rounded-2xl p-5 shadow-2xs space-y-3 transition-all hover:border-amber-300 relative ${
-                    isCompleted ? 'border-emerald-200 bg-emerald-50/10' : 'border-amber-900/10'
+                  className={`bg-white border rounded-2xl p-5 shadow-2xs space-y-3 transition-colors hover:border-blue-300 relative ${
+                    isCompleted ? 'border-emerald-200 bg-emerald-50/10' : 'border-slate-200/80'
                   }`}
                 >
                   {/* Card Top: Date & Status Badge */}
@@ -1319,7 +1074,7 @@ export const SchedulePlannerView: React.FC = () => {
                           : 'bg-amber-100 text-amber-900'
                       }`}
                     >
-                      {isCompleted ? '✓ สอนแล้ว' : '⏳ ตามแผน'}
+                      {isCompleted ? 'สอนแล้ว' : 'ตามแผน'}
                     </span>
                   </div>
 
@@ -1344,9 +1099,9 @@ export const SchedulePlannerView: React.FC = () => {
 
                   {/* Planned Syllabus Content Badge */}
                   {plan.plannedContentDescription && (
-                    <div className="bg-[#FFFDF7] border border-amber-200/80 rounded-xl p-3 text-xs space-y-1">
-                      <div className="text-[11px] font-bold text-blue-900 flex items-center gap-1">
-                        <BookOpen className="w-3.5 h-3.5 text-blue-800" />
+                    <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3 text-xs space-y-1">
+                      <div className="text-[11px] font-semibold text-[#0B48A1] flex items-center gap-1">
+                        <BookOpen className="w-3.5 h-3.5 text-[#0B48A1]" strokeWidth={1.5} />
                         <span>เนื้อหาที่จะเรียนในคาบนี้ (ตาม Syllabus):</span>
                       </div>
                       <p className="text-slate-700 leading-relaxed font-medium">
@@ -1358,7 +1113,7 @@ export const SchedulePlannerView: React.FC = () => {
                   {/* Preparation Note */}
                   {plan.preparationNote && (
                     <div className="text-xs text-amber-800 bg-amber-50/80 border border-amber-200/50 rounded-xl p-2.5 flex items-start gap-2">
-                      <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.5} />
                       <div>
                         <span className="font-semibold block text-[11px] text-amber-900">
                           ข้อความเตรียมตัวก่อนเรียน:
@@ -1386,25 +1141,25 @@ export const SchedulePlannerView: React.FC = () => {
 
                   {/* Payment & PromptPay Strip */}
                   {plan.priceAmount !== undefined && plan.priceAmount > 0 && (
-                    <div className="flex items-center justify-between p-2.5 bg-gradient-to-r from-blue-50/70 to-amber-50/50 border border-blue-200/80 rounded-xl text-xs gap-2">
+                    <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <CreditCard className="w-4 h-4 text-blue-900 shrink-0" />
-                        <span className="font-bold text-slate-900 font-mono">
+                        <CreditCard className="w-4 h-4 text-[#0B48A1] shrink-0" strokeWidth={1.5} />
+                        <span className="font-semibold text-[#001B48] font-mono tabular-nums">
                           ฿{plan.priceAmount.toLocaleString()}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${
                             plan.paymentStatus === 'paid'
                               ? 'bg-emerald-100 text-emerald-800'
                               : plan.paymentStatus === 'slip_uploaded'
-                              ? 'bg-blue-100 text-blue-900 border border-blue-300'
+                              ? 'bg-blue-100 text-[#0B48A1] border border-blue-200'
                               : 'bg-amber-100 text-amber-900'
                           }`}
                         >
                           {plan.paymentStatus === 'paid'
-                            ? '✓ ชำระแล้ว'
+                            ? 'ชำระแล้ว'
                             : plan.paymentStatus === 'slip_uploaded'
-                            ? '🔔 แนบสลิปแล้ว (รอตรวจ)'
+                            ? 'แนบสลิปแล้ว (รอตรวจ)'
                             : 'รอชำระเงิน'}
                         </span>
                       </div>
@@ -1415,12 +1170,12 @@ export const SchedulePlannerView: React.FC = () => {
                           setSelectedPaymentPlan(plan);
                           setIsPaymentModalOpen(true);
                         }}
-                        className="px-2.5 py-1 text-[11px] font-bold text-blue-900 hover:text-white bg-white hover:bg-blue-900 border border-blue-200 rounded-lg transition-all cursor-pointer shadow-2xs shrink-0 flex items-center gap-1 print:hidden"
+                        className="px-2.5 py-1 text-[11px] font-semibold text-[#0B48A1] hover:text-white bg-white hover:bg-[#0B48A1] border border-blue-200 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1 print:hidden"
                       >
                         {currentUserRole === 'admin' && plan.paymentStatus === 'slip_uploaded' ? (
                           <>
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping inline-block" />
-                            <span>ตรวจสลิป & ยืนยัน</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-600 inline-block" />
+                            <span>ตรวจสลิป &amp; ยืนยัน</span>
                           </>
                         ) : currentUserRole === 'admin' ? (
                           <span>ตรวจสลิป / จัดการเงิน</span>
@@ -1436,9 +1191,9 @@ export const SchedulePlannerView: React.FC = () => {
                     <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs print:hidden">
                       {isCompleted ? (
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-1 rounded-lg border border-emerald-300 shadow-2xs">
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>✓ บันทึกคาบ & สารบัญแล้ว</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                            <CheckCircle className="w-3.5 h-3.5 text-emerald-600" strokeWidth={1.5} />
+                            <span>บันทึกคาบ &amp; สารบัญแล้ว</span>
                           </span>
                           <button
                             type="button"
@@ -1452,11 +1207,11 @@ export const SchedulePlannerView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleMarkAsCompletedAndLog(plan)}
-                          className="flex items-center gap-1.5 font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-xs text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs"
+                          className="flex items-center gap-1.5 font-semibold px-3 py-1.5 rounded-xl transition-colors cursor-pointer text-xs text-white bg-emerald-600 hover:bg-emerald-700"
                           title="คลิกเพื่อบันทึกเป็นคาบเรียนจริง และอัปเดตสารบัญให้น้องทันที"
                         >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>✍️ บันทึกเป็นคาบเรียนจริง & อัปเดตสารบัญ</span>
+                          <CheckCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <span>บันทึกเป็นคาบเรียนจริง &amp; อัปเดตสารบัญ</span>
                         </button>
                       )}
 
@@ -1483,429 +1238,6 @@ export const SchedulePlannerView: React.FC = () => {
             })}
           </div>
         )
-      )}
-
-      {/* Add / Edit Schedule Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-[#FFFDF7] w-full max-w-2xl rounded-2xl shadow-2xl border border-amber-900/15 overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
-            {/* Header */}
-            <div className="px-6 py-4 bg-white border-b border-amber-100 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  {editingPlan ? 'แก้ไขตารางเรียนล่วงหน้า' : 'วางแผนตารางเรียนล่วงหน้า (Schedule & Plan)'}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  กำหนดวันเวลา ชั่วโมง และเลือกหัวข้อใน Syllabus ที่จะสอน
-                </p>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-              {formError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              {/* Course & Student */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    คอร์สเรียน *
-                  </label>
-                  <select
-                    value={formCourseId}
-                    onChange={(e) => {
-                      setFormCourseId(e.target.value);
-                      setFormSelectedSubtopicIds([]);
-                    }}
-                    required
-                    className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
-                  >
-                    {courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <StudentGroupSelector
-                    selectedStudentIds={formStudentIds}
-                    onChangeSelected={(ids, grpId) => {
-                      setFormStudentIds(ids);
-                      setFormGroupId(grpId);
-                      if (ids.length === 1) setFormStudentId(ids[0]);
-                      else if (ids.length > 1) setFormStudentId('group');
-                      else setFormStudentId('all');
-                    }}
-                    courseId={formCourseId}
-                    label="นักเรียนที่เรียนในคาบนี้ (เลือกเดี่ยวหรือเลือกเป็นกลุ่ม) *"
-                  />
-                </div>
-              </div>
-
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ชื่อคาบเรียน / หัวข้อหลัก *
-                </label>
-                <input
-                  type="text"
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="เช่น คาบที่ 3: สารประกอบไฮโดรคาร์บอน และไอโซเมอร์"
-                  required
-                  className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
-                />
-              </div>
-
-              {/* Date & Time */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center bg-amber-50/50 p-3.5 rounded-xl border border-amber-200/50">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    วันที่เรียน *
-                  </label>
-                  <input
-                    type="date"
-                    value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
-                    required
-                    className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    เวลาเริ่ม
-                  </label>
-                  <input
-                    type="time"
-                    value={formStartTime}
-                    onChange={(e) => setFormStartTime(e.target.value)}
-                    className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    เวลาสิ้นสุด
-                  </label>
-                  <input
-                    type="time"
-                    value={formEndTime}
-                    onChange={(e) => setFormEndTime(e.target.value)}
-                    className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                  />
-                </div>
-              </div>
-
-              {/* Course Syllabus Topics Picker (Hierarchical Tree) */}
-              <div className="space-y-1.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-1">
-                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5 text-blue-900" />
-                    <span>หัวข้อในหลักสูตรที่จะสอนในคาบนี้ ({selectedCourse?.name || 'คอร์สปัจจุบัน'}):</span>
-                  </label>
-                  <span className="text-[11px] font-semibold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
-                    เลือกแล้ว {formSelectedSubtopicIds.length} หัวข้อ
-                  </span>
-                </div>
-
-                <HierarchicalTopicSelector
-                  course={selectedCourse}
-                  selectedSubtopicIds={formSelectedSubtopicIds}
-                  onChange={(ids) => {
-                    setFormSelectedSubtopicIds(ids);
-                    if (!formDescription && ids.length > 0) {
-                      const firstSub = selectedCourse?.topics.flatMap((t) => t.subtopics || []).find((s) => s.id === ids[0]);
-                      if (firstSub) setFormDescription(`เรียนหัวข้อ: ${firstSub.name}`);
-                    }
-                  }}
-                  maxHeight="max-h-64"
-                />
-              </div>
-
-              {/* Planned Content Description */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  รายละเอียดเนื้อหาที่จะเรียนในคาบนี้ *
-                </label>
-                <textarea
-                  rows={2}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="เช่น ตะลุยโจทย์เรื่องการแยกสาร และเทคนิคจำตารางธาตุ"
-                  required
-                  className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
-                />
-              </div>
-
-              {/* Prep Note */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  ข้อความเตือนนักเรียนเตรียมตัวก่อนเรียน (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formPrepNote}
-                  onChange={(e) => setFormPrepNote(e.target.value)}
-                  placeholder="เช่น ปริ้นชีทบทที่ 1 มาด้วย และเตรียมเครื่องคิดเลข"
-                  className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
-                />
-              </div>
-
-              {/* Google Drive Link */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  📁 ลิงก์ Google Drive เอกสารประจำคาบนี้ (Optional)
-                </label>
-                <input
-                  type="url"
-                  value={formDriveUrl}
-                  onChange={(e) => setFormDriveUrl(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
-                  className="w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs"
-                />
-                <p className="text-[10px] text-slate-500 mt-0.5">
-                  วางลิงก์ Google Drive ที่คุณครู Max อัปโหลดไว้ นักเรียนจะสามารถกดเปิดอ่านได้ทันที
-                </p>
-              </div>
-
-              {/* Payment & PromptPay Configuration for this Lesson Slot */}
-              <div className="border border-blue-200/80 bg-blue-50/30 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-900 flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formEnablePayment}
-                      onChange={(e) => setFormEnablePayment(e.target.checked)}
-                      className="w-4 h-4 rounded text-blue-900 focus:ring-blue-500 cursor-pointer"
-                    />
-                    <CreditCard className="w-4 h-4 text-blue-900" />
-                    <span>เปิดรับชำระเงินสำหรับคาบเรียนนี้ (PromptPay QR Code)</span>
-                  </label>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {formEnablePayment ? 'เปิดใช้งาน' : 'ไม่เก็บค่าเรียน'}
-                  </span>
-                </div>
-
-                {formEnablePayment && (
-                  <div className="space-y-3 pt-2 border-t border-blue-100">
-                    {/* Amount input & Suggested 250 baht/hr */}
-                    <div>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1">
-                        <label className="text-xs font-semibold text-slate-700">
-                          ค่าเรียนสำหรับคาบนี้ (บาท) *
-                        </label>
-                        {/* Auto-calc helper button: 250 baht/hr */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const hours = calculateHours(formStartTime, formEndTime);
-                            const calcAmount = Math.round(hours * 250);
-                            setFormPriceAmount(String(calcAmount));
-                          }}
-                          className="text-[11px] font-semibold text-blue-900 hover:text-blue-700 bg-blue-100 hover:bg-blue-200/80 px-2 py-0.5 rounded-md cursor-pointer transition-all inline-flex items-center gap-1 self-start sm:self-auto"
-                        >
-                          <Sparkles className="w-3 h-3 text-amber-600" />
-                          <span>คำนวณตามเวลาสอน: {calculateHours(formStartTime, formEndTime)} ชม. × 250 = {Math.round(calculateHours(formStartTime, formEndTime) * 250)} บ. (คลิกเพื่อใส่)</span>
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="relative flex-1">
-                          <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">฿</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            value={formPriceAmount}
-                            onChange={(e) => setFormPriceAmount(e.target.value)}
-                            placeholder="375"
-                            required={formEnablePayment}
-                            className="w-full bg-white border border-blue-200 rounded-xl pl-7 pr-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs font-mono"
-                          />
-                        </div>
-                        <span className="text-xs text-slate-600 font-medium">บาท</span>
-                      </div>
-
-                      {/* Quick preset amount chips */}
-                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                        <span className="text-[10px] text-slate-500">เลือกเร็ว:</span>
-                        {[250, 375, 500, 750, 1000].map((amt) => (
-                          <button
-                            type="button"
-                            key={amt}
-                            onClick={() => setFormPriceAmount(String(amt))}
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-all cursor-pointer ${
-                              formPriceAmount === String(amt)
-                                ? 'bg-blue-900 text-white border-blue-900'
-                                : 'bg-white text-slate-600 hover:bg-blue-50 border-slate-200'
-                            }`}
-                          >
-                            ฿{amt.toLocaleString()} {amt === 250 ? '(1 ชม.)' : amt === 375 ? '(1.5 ชม.)' : amt === 500 ? '(2 ชม.)' : amt === 750 ? '(3 ชม.)' : '(4 ชม.)'}
-                          </button>
-                        ))}
-                        <span className="text-[10px] text-slate-400 ml-1">
-                          * กรอกเลขได้อิสระ เช่น 375
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* PromptPay Number & Account Name */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          หมายเลขพร้อมเพย์ (เบอร์มือถือ หรือ เลขบัตร ปชช.) *
-                        </label>
-                        <input
-                          type="text"
-                          value={formPromptPayNumber}
-                          onChange={(e) => setFormPromptPayNumber(e.target.value)}
-                          placeholder="0812345678 หรือ 1100200300400"
-                          required={formEnablePayment}
-                          className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
-                        />
-                        <p className="text-[10px] text-slate-500 mt-0.5">
-                          ระบบจะสร้าง Thai QR Payment มาตรฐานให้สแกนได้ทันที
-                        </p>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          ชื่อบัญชีผู้รับเงิน (แสดงให้นักเรียนตรวจ) *
-                        </label>
-                        <input
-                          type="text"
-                          value={formPromptPayName}
-                          onChange={(e) => setFormPromptPayName(e.target.value)}
-                          placeholder="อาจารย์แม็ก (MaxUp)"
-                          required={formEnablePayment}
-                          className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
-                        />
-                      </div>
-                    </div>
-
-                    {/* PromptPay QR Code Image Upload or URL (Optional custom image) */}
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        แนบรูป QR Code พร้อมเพย์ของคุณครู (Optional หรือใช้ QR อัตโนมัติ)
-                      </label>
-                      <div className="flex flex-col sm:flex-row items-start gap-3">
-                        <label className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 hover:border-blue-300 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer flex items-center gap-1.5 shadow-2xs transition-all shrink-0">
-                          <Upload className="w-3.5 h-3.5 text-blue-900" />
-                          <span>อัปโหลดรูปภาพ QR Code</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const reader = new FileReader();
-                              reader.onload = (ev) => {
-                                setFormPromptPayQrUrl((ev.target?.result as string) || '');
-                              };
-                              reader.readAsDataURL(file);
-                            }}
-                            className="hidden"
-                          />
-                        </label>
-
-                        <div className="flex-1 w-full">
-                          <input
-                            type="text"
-                            value={formPromptPayQrUrl.startsWith('data:') ? 'แนบรูปภาพแล้ว (Base64)' : formPromptPayQrUrl}
-                            onChange={(e) => {
-                              if (!formPromptPayQrUrl.startsWith('data:')) {
-                                setFormPromptPayQrUrl(e.target.value);
-                              }
-                            }}
-                            disabled={formPromptPayQrUrl.startsWith('data:')}
-                            placeholder="หรือวาง URL รูปภาพ QR Code เช่น https://..."
-                            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
-                          />
-                        </div>
-
-                        {formPromptPayQrUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setFormPromptPayQrUrl('')}
-                            className="text-xs text-red-600 hover:underline px-2 py-1 cursor-pointer self-center"
-                          >
-                            ลบรูป
-                          </button>
-                        )}
-                      </div>
-
-                      {formPromptPayQrUrl && formPromptPayQrUrl.startsWith('data:') && (
-                        <div className="mt-2 flex items-center gap-2">
-                          <img
-                            src={formPromptPayQrUrl}
-                            alt="QR Preview"
-                            className="w-16 h-16 object-contain rounded-lg border border-slate-200 bg-white p-1"
-                          />
-                          <span className="text-[11px] text-emerald-700 font-semibold">
-                            ✓ อัปโหลดรูป QR Code เรียบร้อย
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Option to immediately log as completed lesson */}
-              <div className="p-3.5 bg-gradient-to-r from-blue-50/90 to-amber-50/70 border border-blue-200 rounded-2xl flex items-start gap-3 shadow-2xs">
-                <input
-                  type="checkbox"
-                  id="logAsLessonImmediately"
-                  checked={formLogAsLesson}
-                  onChange={(e) => setFormLogAsLesson(e.target.checked)}
-                  className="mt-1 w-4 h-4 rounded text-blue-900 border-slate-300 focus:ring-blue-500 cursor-pointer"
-                />
-                <label htmlFor="logAsLessonImmediately" className="text-xs cursor-pointer select-none">
-                  <span className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
-                    <span>⚡ บันทึกเป็นคาบเรียนจริงทันที (สำหรับสอนเสร็จแล้ว / บันทึกย้อนหลัง)</span>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-300">
-                      อัปเดตสารบัญ Progression ทันที
-                    </span>
-                  </span>
-                  <span className="text-slate-600 block mt-1 leading-relaxed">
-                    ระบบจะสร้างบันทึกการเรียนลงในประวัติ พร้อมอัปเดตหัวข้อที่เลือกให้เป็นสถานะ "เรียนแล้ว" ในสารบัญ (Syllabus) ของน้องในคลิกเดียว
-                  </span>
-                </label>
-              </div>
-
-              {/* Footer */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-                >
-                  {editingPlan ? 'บันทึกการแก้ไข' : 'ยืนยันเพิ่มตารางเรียน'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* PromptPay & Slip Upload / Verification Modal */}

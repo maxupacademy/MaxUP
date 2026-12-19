@@ -81,3 +81,9 @@ export async function access(uid:string){
     return ()=>stops.forEach(stop=>stop());
   }};
 }
+
+// Used only for same-origin, authenticated question requests on Cloudflare.
+export async function bankToken(){
+  if(!auth.currentUser)throw Error('session');
+  return auth.currentUser.getIdToken();
+}

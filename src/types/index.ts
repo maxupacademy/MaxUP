@@ -29,6 +29,7 @@ export interface UserProfile {
 }
 
 export interface Subtopic {
+  archived?: boolean;
   id: string;
   topicId: string;
   parentId?: string; // ID ของหัวข้อแม่ หากเป็นหัวข้อย่อยขั้นที่ 2, 3 หรือ 4
@@ -43,6 +44,7 @@ export interface Subtopic {
 }
 
 export interface Topic {
+  archived?: boolean;
   id: string;
   subjectId: string; // Course ID
   name: string;
@@ -55,6 +57,7 @@ export interface Topic {
 
 // Course represents a learning course (คอร์สเรียน)
 export interface Course {
+  archived?: boolean;
   id: string;
   name: string;
   code: string;

@@ -1,3 +1,4 @@
+import { SyllabusStudio } from './SyllabusStudio';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -484,6 +485,10 @@ export const SyllabusManager: React.FC = () => {
     return result;
   };
 
+  const [studioOpen,setStudioOpen]=React.useState(false);
+  if (currentUserRole === 'admin' && studioOpen) {
+    return <SyllabusStudio back={()=>setStudioOpen(false)} />;
+  }
   const isEnrolled =
     currentUserRole === 'admin' ||
     (currentUser?.enrolledCourseIds || []).includes(activeSubjectId);
@@ -517,22 +522,9 @@ export const SyllabusManager: React.FC = () => {
             <span>{tx('จัดการโครงสร้างสารบัญและบทเรียน', 'Manage Course Syllabus & Chapters')}</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsAddingSubject(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <FolderPlus className="w-4 h-4 text-[#0B48A1]" strokeWidth={1.5} />
-              <span>{tx('เพิ่มวิชาใหม่', 'New Subject')}</span>
-            </button>
-            <button
-              onClick={() => setIsAddingTopic(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#FF7A00] hover:bg-[#F55D00] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" strokeWidth={1.5} />
-              <span>{tx('เพิ่มบทเรียน', 'New Chapter')}</span>
-            </button>
-          </div>
+          <button onClick={()=>setStudioOpen(true)} className="rounded-xl bg-blue-900 px-4 py-2 text-white text-sm font-semibold">
+            Content Studio · จัดการหลักสูตร
+          </button>
         </div>
       )}
 

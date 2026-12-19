@@ -405,22 +405,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             c.id !== 'sci_junior' &&
             c.id !== 'course_1791903632912'
         );
-        OFFICIAL_DEFAULT_COURSES.forEach((defCourse) => {
-          const idx = validCourses.findIndex(
-            (c) => c.id === defCourse.id || c.code === defCourse.code
-          );
-          if (idx !== -1) {
-            if (
-              !validCourses[idx].topics ||
-              validCourses[idx].topics.length < defCourse.topics.length
-            ) {
-              validCourses[idx] = defCourse;
-            }
-          } else {
-            validCourses.push(defCourse);
-          }
-        });
-
         return sanitizeCourseTopics(validCourses);
       } catch {
         return sanitizeCourseTopics(ALL_INITIAL_SUBJECTS);
@@ -844,28 +828,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           });
 
-          let finalCourses = [...remoteCourses];
-          OFFICIAL_DEFAULT_COURSES.forEach((defCourse) => {
-            const idx = finalCourses.findIndex(
-              (c) => c.id === defCourse.id || c.code === defCourse.code
-            );
-            if (idx === -1) {
-              finalCourses.push(defCourse);
-            } else {
-              if (
-                !finalCourses[idx].topics ||
-                finalCourses[idx].topics.length < defCourse.topics.length
-              ) {
-                finalCourses[idx] = defCourse;
-              }
-            }
-          });
-
-          if (finalCourses.length > 0) {
-            setCourses(sanitizeCourseTopics(finalCourses));
-          }
+          const published = remoteCourses.filter(course => !course.archived).map(course => ({
+            ...course,
+            topics: (course.topics || []).filter(topic => !topic.archived).map(topic => ({
+              ...topic, subtopics: (topic.subtopics || []).filter(sub => !sub.archived)
+            }))
+          }));
+          setCourses(sanitizeCourseTopics(published));
         } else {
-          setCourses(sanitizeCourseTopics(OFFICIAL_DEFAULT_COURSES));
+          setCourses([]);
         }
       },
       (err) => console.warn('Courses realtime note:', err)

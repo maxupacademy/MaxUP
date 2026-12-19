@@ -39,6 +39,22 @@ export default async function handler(req,res){
   if(!req.headers['content-type']?.startsWith('application/json'))fail(415,'json');
   const firestore=await authorize(req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]);
   const {action,uid,password,profile}=req.body||{};
+  if(action==='syllabus'){
+    const {operation,kind,id,version,name,topic,sub,track,level}=req.body;
+    if(!['read','add','rename','archive','restore'].includes(operation))fail(400,'invalid');
+    const config=await firestore('/privateIntegrations/syllabus');
+    const key=config.fields?.key?.stringValue;
+    if(!key)fail(503,'configuration');
+    const response=await fetch('https://script.google.com/macros/s/AKfycbwoRsqKHR7THL6Vujhm465Ut4vbE_d5ZtguLTfvx84RusyCqwu1k-sSt2xOqQdbI25X/exec',{
+      method:'POST',signal:AbortSignal.timeout(25000),
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:operation,kind,id,version,name,topic,sub,track,level,key})
+    });
+    if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))fail(502,'sheet');
+    const result=await response.json();
+    if(result.error)fail(409,result.error);
+    return res.json({rows:result.rows,version:result.version});
+  }
   if(!['create','reset'].includes(action)||typeof password!=='string'||password.trim().length<12||password.length>128)fail(400,'invalid');
   if(action==='reset'){
     if(typeof uid!=='string'||!/^[-a-zA-Z0-9_]{1,128}$/.test(uid))fail(400,'invalid');

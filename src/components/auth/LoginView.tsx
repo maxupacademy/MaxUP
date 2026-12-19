@@ -35,8 +35,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
   const { tx } = useLanguage();
 
-  const onlyID=import.meta.env.VITE_MAXUP_ID_ONLY==='true';
-  const [central,setCentral]=useState(onlyID);
+  const onlyID=true;
+  const central=true;
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [username, setUsername] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -246,12 +246,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           {/* ─── Sign In Form ─── */}
           {authMode === 'signin' ? (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <label className="block text-sm text-slate-700">ระบบบัญชี
-                <select disabled={onlyID} className="w-full bg-slate-50 rounded-xl p-3" value={central?'maxup':'legacy'} onChange={e=>{setCentral(e.target.value==='maxup');setPassword('');clearAuthError()}}>
-                  {!onlyID && <option value="legacy">บัญชีเว็บเดิม</option>}
-                  <option value="maxup">MaxUp ID · ใช้ร่วมกับ Quiz</option>
-                </select>
-              </label>
+              <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-950"><strong>MaxUp ID</strong> · ใช้บัญชีเดียวกับ MaxUps Quiz<br/>ใช้รหัสผ่านใหม่ที่ได้รับจากสถาบัน</p>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   {tx('ชื่อผู้ใช้งาน', 'Username')}

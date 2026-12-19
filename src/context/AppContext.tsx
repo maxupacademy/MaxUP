@@ -45,7 +45,7 @@ export const OFFICIAL_DEFAULT_COURSES: Course[] = [
 ];
 import { db } from '../lib/firebase';
 import * as maxID from '../lib/maxup-id';
-import { getDocFromServer } from 'firebase/firestore';
+import { getDocFromServer, query, where } from 'firebase/firestore';
 import {
   collection,
   doc,
@@ -371,22 +371,7 @@ const sanitizeCourseTopics = (courseList: Course[]): Course[] => {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Authentication state - Starts strictly as NULL so user lands on login page!
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    if(import.meta.env.VITE_MAXUP_ID_ONLY === 'true' || sessionStorage.getItem('maxup.active'))return null;
-    const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}auth_user`);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed?.id === 'student_phoom' || parsed?.id === 'student_fah' || parsed?.id === 'student_karn') {
-          return null;
-        }
-        return parsed;
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  });
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   useEffect(()=>{
     if(!sessionStorage.getItem('maxup.active'))return;
@@ -404,20 +389,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Students list - Starts completely empty (no mock students) as requested by user!
-  const [students, setStudents] = useState<UserProfile[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}students`);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as UserProfile[];
-        return parsed.filter(
-          (s) => s.id !== 'student_phoom' && s.id !== 'student_fah' && s.id !== 'student_karn'
-        );
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  });
+  const [students, setStudents] = useState<UserProfile[]>([]);
 
   // Courses (คอร์สคณิตศาสตร์ ม.ต้น MATH_JUNIOR_FUNDENMENTAL_01, เคมี ม.ปลาย CHEM_SENIOR_FUNDAMENTAL_01 และคอร์สอื่นๆ)
   const [courses, setCourses] = useState<Course[]>(() => {
@@ -665,16 +637,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Persistence to localStorage (Instant, durable and completely stable without layout jitter)
   useEffect(() => {
-    if (currentUser && !sessionStorage.getItem('maxup.active')) {
-      const {password: discarded,...profile}=currentUser;
-      safeSetLocalStorage(`${STORAGE_KEY_PREFIX}auth_user`, safeJsonStringify(profile));
-    } else {
-      localStorage.removeItem(`${STORAGE_KEY_PREFIX}auth_user`);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    safeSetLocalStorage(`${STORAGE_KEY_PREFIX}students`, safeJsonStringify(students));
+    localStorage.removeItem(`${STORAGE_KEY_PREFIX}auth_user`);
+    localStorage.removeItem(`${STORAGE_KEY_PREFIX}students`);
   }, [students]);
 
   useEffect(() => {
@@ -803,6 +767,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Realtime background sync with Firestore for all collections (Lessons, Progress, Schedules, Users, Courses, Homeworks, Materials, Settings)
   useEffect(() => {
+    if (!currentUser) return;
     // 1. Realtime Lessons Listener (Auto updates student & teacher dashboards instantly)
     const unsubLessons = onSnapshot(
       collection(db, 'lessons'),
@@ -839,7 +804,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     // 4. Realtime Users Listener (Students & Accounts)
-    const unsubUsers = (import.meta.env.VITE_MAXUP_ID_ONLY === 'true' && currentUser?.role !== 'admin') ? ()=>{} : onSnapshot(
+    const unsubUsers = (currentUser.role !== 'admin') ? ()=>{} : onSnapshot(
       collection(db, 'users'),
       (snapshot) => {
         if (snapshot.empty) {
@@ -967,7 +932,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // 10. Realtime Payments Listener
     const unsubPayments = onSnapshot(
-      collection(db, 'payments'),
+      currentUser.role==='admin' ? collection(db,'payments') : query(collection(db,'payments'),where('studentId','==',currentUser.id)),
       (snapshot) => {
         const remotePayments: PaymentRecord[] = [];
         snapshot.forEach((docItem) => {
@@ -991,16 +956,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubMaterials();
       unsubPromptPay();
     };
-  }, []);
+  }, [currentUser?.id,currentUser?.role]);
 
   const clearAuthError = () => setAuthError(null);
 
-  // Exact Username & Password Login requested:
-  // Teacher: Maxnum / Maxnum
-  // Student 1: phoom / 1234 (คอร์สเคมี)
-  // Student 2: fah / 1234 (คอร์สเคมี)
-  const loginWithUsernameAndPassword = async (identifier: string, pass: string, central = false) => {
-    if (central || import.meta.env.VITE_MAXUP_ID_ONLY === 'true') {
+  const loginWithUsernameAndPassword = async (identifier: string, pass: string, _central = true) => {
       setIsAuthLoading(true);
       setAuthError(null);
       try {
@@ -1019,169 +979,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw Error(message);
       } finally { setIsAuthLoading(false); }
       return;
-    }
-    sessionStorage.removeItem('maxup.active');
-    await maxID.logout();
-    setIsAuthLoading(true);
-    setAuthError(null);
-
-    const cleanId = identifier.trim().toLowerCase();
-    const cleanPass = pass.trim();
-
-    // 1. ตรวจสอบคุณครู Max (Username: Maxnum, Password: Maxnum)
-    if (
-      cleanId === 'maxnum' ||
-      cleanId === 'max' ||
-      cleanId === 'max@maxup-tutor.com' ||
-      cleanId === 'tanadod555@gmail.com'
-    ) {
-      if (cleanPass === 'Maxnum' || cleanPass === 'maxnum' || cleanPass === '123456') {
-        const teacherProfile = {
-          ...INITIAL_ADMIN,
-          username: 'Maxnum',
-          role: 'admin' as const,
-        };
-        setCurrentUser(teacherProfile);
-        setIsAuthLoading(false);
-        return;
-      } else {
-        setIsAuthLoading(false);
-        const err = 'รหัสผ่านสำหรับคุณครู Max ไม่ถูกต้อง (รหัสผ่านคือ Maxnum)';
-        setAuthError(err);
-        throw new Error(err);
-      }
-    }
-
-    // 2. ตรวจสอบนักเรียนที่สมัครจริง
-    let matchedStudent = students.find(
-      (s) =>
-        (s.username && s.username.toLowerCase() === cleanId) ||
-        (s.nickname && s.nickname.toLowerCase() === cleanId)
-    );
-
-    // ถ้าไม่พบใน local state ให้ค้นหาจาก Firestore collection 'users' แบบเรียลไทม์
-    if (!matchedStudent) {
-      try {
-        const snap = await getDocs(collection(db, 'users'));
-        snap.forEach((docItem) => {
-          const u = docItem.data() as UserProfile;
-          if (
-            u.role === 'student' &&
-            u.id !== 'student_phoom' &&
-            u.id !== 'student_fah' &&
-            ((u.username && u.username.toLowerCase() === cleanId) ||
-              (u.nickname && u.nickname.toLowerCase() === cleanId))
-          ) {
-            matchedStudent = u;
-          }
-        });
-        if (matchedStudent) {
-          setStudents((prev) => [matchedStudent!, ...prev.filter((p) => p.id !== matchedStudent!.id)]);
-        }
-      } catch (err) {
-        // Fallback
-      }
-    }
-
-    if (matchedStudent) {
-      const expectedPass = matchedStudent.password;
-      if (expectedPass && cleanPass === expectedPass && matchedStudent.isActive !== false) {
-        setCurrentUser(matchedStudent);
-        const primaryCourse =
-          matchedStudent.enrolledCourseIds?.[0] ||
-          courses[0]?.id ||
-          'MATH_JUNIOR_FUNDENMENTAL_01';
-        setActiveCourseId(primaryCourse);
-        setIsAuthLoading(false);
-        return;
-      } else {
-        setIsAuthLoading(false);
-        const err = `รหัสผ่านสำหรับชื่อผู้ใช้ "${matchedStudent.username}" ไม่ถูกต้อง`;
-        setAuthError(err);
-        throw new Error(err);
-      }
-    }
-
-    setIsAuthLoading(false);
-    const notFoundErr = 'ไม่พบชื่อผู้ใช้งานนี้ หรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบหรือสมัครสมาชิกใหม่';
-    setAuthError(notFoundErr);
-    throw new Error(notFoundErr);
   };
 
-  // Sign up for Students only (with Course selection and Passcode verification)
-  const signUpStudent = async (
-    fullName: string,
-    nickname: string,
-    username: string,
-    pass: string,
-    courseId: string,
-    coursePasscode: string,
-    extra: Partial<UserProfile> = {}
-  ) => {
-    setIsAuthLoading(true);
-    setAuthError(null);
+  const signUpStudent = async ():Promise<void> => { throw Error('กรุณาติดต่อสถาบันเพื่อรับ MaxUp ID'); };
 
-    if(import.meta.env.VITE_MAXUP_ID_ONLY==='true'){setIsAuthLoading(false);throw Error('MaxUp ID only')}
-    const cleanUsername = username.trim().toLowerCase();
-    if (cleanUsername === 'maxnum' || cleanUsername === 'max') {
-      setIsAuthLoading(false);
-      const err = 'ชื่อผู้ใช้นี้ถูกสงวนไว้สำหรับคุณครู Max เท่านั้น';
-      setAuthError(err);
-      throw new Error(err);
-    }
-
-    const isExisting = students.some(
-      (s) => s.username?.toLowerCase() === cleanUsername
-    );
-    if (isExisting) {
-      setIsAuthLoading(false);
-      const err = 'ชื่อผู้ใช้นี้ถูกใช้งานแล้ว กรุณาเลือกชื่ออื่น';
-      setAuthError(err);
-      throw new Error(err);
-    }
-
-    // ตรวจสอบคอร์สเรียนและรหัสเข้าคอร์ส
-    const targetCourse = courses.find((c) => c.id === courseId);
-    if (!targetCourse) {
-      setIsAuthLoading(false);
-      const err = 'กรุณาเลือกคอร์สเรียนที่ต้องการลงทะเบียน';
-      setAuthError(err);
-      throw new Error(err);
-    }
-
-    const expectedPasscode = targetCourse.passcode?.trim().toUpperCase();
-    const inputPasscode = coursePasscode.trim().toUpperCase();
-    if (expectedPasscode && inputPasscode !== expectedPasscode) {
-      setIsAuthLoading(false);
-      const err = `รหัสเข้าคอร์ส "${targetCourse.name}" ไม่ถูกต้อง กรุณาตรวจสอบรหัสที่คุณครู Max กำหนดให้`;
-      setAuthError(err);
-      throw new Error(err);
-    }
-
-    const newStudentId = `student_${Date.now()}`;
-    const newStudent: UserProfile = {
-      id: newStudentId,
-      role: 'student',
-      fullName: fullName.trim(),
-      nickname: nickname.trim(),
-      username: username.trim(),
-      password: pass.trim(),
-      enrolledCourseIds: [courseId],
-      isActive: true,
-      createdAt: new Date().toISOString().split('T')[0],
-      ...extra,
-    };
-
-    setStudents((prev) => [newStudent, ...prev]);
-    setCurrentUser(newStudent);
-    setActiveCourseId(courseId);
-    setIsAuthLoading(false);
-
-    // Save to Firestore in background
-    setDoc(doc(db, 'users', newStudentId), newStudent).catch(() => {});
-  };
-
-  // นักเรียนกรอกรหัสเข้าคอร์สเพื่อเพิ่มวิชาเรียนใหม่เข้าโปรไฟล์ตัวเอง
   const enrollCourseWithPasscode = async (courseId: string, passcode: string): Promise<boolean> => {
     if (!currentUser) return false;
     const targetCourse = courses.find((c) => c.id === courseId);
@@ -1244,6 +1045,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = () => {
     sessionStorage.removeItem('maxup.active');
     void maxID.logout();
+    setStudents([]);setPayments([]);
     setCurrentUser(null);
     localStorage.removeItem(`${STORAGE_KEY_PREFIX}auth_user`);
   };
@@ -1255,16 +1057,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...studentData,
       id: newId,
       role: 'student',
-      password: studentData.password || '1234',
+
       enrolledCourseIds: studentData.enrolledCourseIds || ['MATH_JUNIOR_FUNDENMENTAL_01'],
       isActive: true,
       createdAt: new Date().toISOString().split('T')[0],
     };
+    delete newStudent.password;
     setStudents((prev) => [newStudent, ...prev]);
     setDoc(doc(db, 'users', newId), newStudent).catch(() => {});
   };
 
-  const updateStudent = (student: UserProfile) => {
+  const updateStudent = (input: UserProfile) => {
+    const student={...input};delete student.password;
     setStudents((prev) => prev.map((s) => (s.id === student.id ? student : s)));
     setDoc(doc(db, 'users', student.id), student).catch(() => {});
   };

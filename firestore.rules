@@ -25,9 +25,14 @@ service cloud.firestore {
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
     }
     match /maxupAccounts/{uid} {
-      allow get: if enrolled(uid);
+      allow get: if enrolled(uid) || isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['active','createdAt'])
+        && request.resource.data.active == true;
+      allow update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
       match /events/{event} {
-        allow read: if enrolled(uid);
+        allow read: if enrolled(uid) || isAdmin();
         allow create: if enrolled(uid) && event.matches('[a-f0-9-]{36}')
           && request.resource.data.time is int
           && request.resource.data.time <= request.time.toMillis()+300000

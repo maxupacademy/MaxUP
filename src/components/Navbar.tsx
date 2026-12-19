@@ -1,3 +1,4 @@
+import {changePassword} from '../lib/maxup-id';
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { useLanguage, LanguageToggle } from '../context/LanguageContext';
@@ -253,6 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
 
                 <div className="p-1">
+                  <button className="w-full rounded-xl px-3 py-3 text-left text-xs font-semibold hover:bg-blue-50" onClick={()=>{setIsUserMenuOpen(false);document.querySelector<HTMLDialogElement>('#mxChangePassword')?.showModal()}}>เปลี่ยนรหัสผ่าน MaxUp ID</button>
                   <button
                     onClick={() => {
                       setIsUserMenuOpen(false);
@@ -304,6 +306,23 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </div>
       </div>
+      <dialog id="mxChangePassword" className="m-auto rounded-3xl p-6 w-[min(92vw,420px)] backdrop:bg-slate-950/50" onClose={e=>{e.currentTarget.querySelector('form')?.reset();const out=e.currentTarget.querySelector('output');if(out)out.textContent=''}}>
+        <form className="grid gap-3 text-sm text-slate-900" onSubmit={async e=>{
+          e.preventDefault();
+          const form=e.currentTarget,fields=new FormData(form),out=form.querySelector('output')!,button=form.querySelector('button[type=submit]') as HTMLButtonElement;
+          const current=String(fields.get('old')),next=String(fields.get('next'));
+          if(current===next||next!==fields.get('repeat')){out.textContent='กรุณาใช้รหัสใหม่และกรอกยืนยันให้ตรงกัน';return}
+          button.disabled=true;
+          try{await changePassword(current,next);form.reset();out.textContent='เปลี่ยนรหัสผ่านทั้งสองเว็บสำเร็จแล้ว'}
+          catch{out.textContent='เปลี่ยนรหัสไม่ได้ กรุณาตรวจสอบรหัสปัจจุบันและการเชื่อมต่อ'}
+          finally{button.disabled=false}
+        }}>
+          <h2 className="font-bold text-lg">เปลี่ยนรหัสผ่าน MaxUp ID</h2>
+          {['old','next','repeat'].map((name,i)=><input key={name} name={name} type="password" className="p-3 border rounded-xl" required minLength={i?12:1} maxLength={128} autoComplete={i?'new-password':'current-password'} placeholder={['รหัสผ่านปัจจุบัน','รหัสใหม่อย่างน้อย 12 ตัวอักษร','ยืนยันรหัสใหม่'][i]}/>)}
+          <output role="status"/><button type="submit" className="bg-blue-950 text-white rounded-xl py-3">บันทึกรหัสผ่านทั้งสองเว็บ</button>
+          <button type="button" onClick={e=>e.currentTarget.closest('dialog')?.close()}>ปิด</button>
+        </form>
+      </dialog>
     </header>
   );
 };

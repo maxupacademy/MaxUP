@@ -1,3 +1,4 @@
+import {manageID} from './MaxUpID';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -58,7 +59,6 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
     activeSubjectId,
     addLesson,
     updateLesson,
-    addStudent,
     addCourse,
     schedulePlans,
     toggleSchedulePlanStatus,
@@ -314,27 +314,21 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   const durationMinutes = calculateDuration(startTime, endTime);
   const durationHours = (durationMinutes / 60).toFixed(1);
 
-  const handleQuickCreateStudent = () => {
-    if (!quickStudentNickname.trim()) return;
-    const newId = `std_${Date.now()}`;
-    const newStd = {
-      id: newId,
-      role: 'student' as const,
-      fullName: quickStudentFullName.trim() || quickStudentNickname.trim(),
-      nickname: quickStudentNickname.trim(),
-      username: quickStudentNickname.trim().toLowerCase(),
-      password: '1234',
-      enrolledCourseIds: [selectedSubjectId || courses[0]?.id || ''],
-      isActive: true,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    addStudent(newStd);
-    setStudentId(newId);
-    setSelectedStudentIds([newId]);
-    setShowQuickAddStudent(false);
-    setQuickStudentNickname('');
-    setQuickStudentFullName('');
-    setErrorMessage('');
+  const [quickID,setQuickID]=useState(''),[quickPassword,setQuickPassword]=useState(''),[creating,setCreating]=useState(false);
+  const handleQuickCreateStudent = async () => {
+    if(creating||!quickStudentNickname.trim()||!quickID.trim()||quickPassword.length<12){
+      setErrorMessage('กรุณากรอกชื่อเล่น MaxUp ID และรหัสผ่านอย่างน้อย 12 ตัวอักษร');
+      return;
+    }
+    setCreating(true);
+    try{
+      const uid=await manageID({action:'create',password:quickPassword,profile:{
+        fullName:quickStudentFullName.trim()||quickStudentNickname.trim(),nickname:quickStudentNickname.trim(),
+        username:quickID.trim().toLowerCase(),enrolledCourseIds:[selectedSubjectId||courses[0]?.id].filter(Boolean)
+      }});
+      setStudentId(uid);setSelectedStudentIds([uid]);setShowQuickAddStudent(false);
+      setQuickStudentNickname('');setQuickStudentFullName('');setQuickID('');setQuickPassword('');setErrorMessage('');
+    }catch(e){setErrorMessage(e instanceof Error?e.message:'สร้างบัญชีไม่ได้')}finally{setCreating(false)}
   };
 
   const handleQuickCreateCourse = () => {
@@ -794,9 +788,11 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                           className="bg-white border border-blue-200 rounded-lg px-2 py-1 text-xs"
                         />
                       </div>
+                      <input autoComplete="off" className="w-full border rounded p-2 text-sm bg-white" placeholder="MaxUp ID" value={quickID} onChange={e=>setQuickID(e.target.value)}/>
+                      <input type="password" autoComplete="new-password" className="w-full border rounded p-2 text-sm bg-white" placeholder="รหัสผ่านอย่างน้อย 12 ตัวอักษร" value={quickPassword} onChange={e=>setQuickPassword(e.target.value)}/>
                       <button
                         type="button"
-                        onClick={handleQuickCreateStudent}
+                        disabled={creating} onClick={handleQuickCreateStudent}
                         className="w-full py-1 bg-blue-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
                       >
                         {tx('ยืนยันเพิ่มนักเรียน', 'Confirm Student')}

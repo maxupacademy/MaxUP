@@ -1,4 +1,4 @@
-import { browserSessionPersistence, getIdTokenResult, setPersistence, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, browserSessionPersistence, getIdTokenResult, setPersistence, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { collection, doc, getDocFromServer, onSnapshot, setDoc, type DocumentData } from 'firebase/firestore';
 import {auth, db} from './firebase';
 
@@ -54,4 +54,30 @@ export async function readPaper(key:string):Promise<string[]>{
   const ids=snap.data()?.ids;
   if(!Array.isArray(ids)||!ids.every(id=>typeof id==='string')) throw Error('invalid-paper');
   return ids;
+}
+
+export async function changePassword(current:string,next:string){
+  const user=auth.currentUser;
+  if(!user?.email||!current||next.length<12||current===next)throw Error('password');
+  await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,current));
+  await updatePassword(user,next);
+}
+
+export async function access(uid:string){
+  if(auth.currentUser?.uid!==uid)throw Error('session');
+  const refs=[doc(db,'users',uid),doc(db,'settings','quizAccess'),doc(db,'maxupAccounts',uid)];
+  const [user,policy,account]=await Promise.all(refs.map(ref=>getDocFromServer(ref)));
+  const profile=user.data();
+  if(!profile||profile.isActive===false||!account.data()?.active)throw Error('inactive');
+  const map=policy.data()?.courses??{};
+  const enrolled=Array.isArray(profile.enrolledCourseIds)?profile.enrolledCourseIds:[];
+  const subjects=[...new Set(enrolled.flatMap((id:string)=>Array.isArray(map[id])?map[id]:[]))];
+  return {subjects,monitor:(changed:()=>void)=>{
+    const key=(v:any,i:number)=>JSON.stringify(i===0?[v?.isActive,v?.enrolledCourseIds]:i===1?v?.courses:v?.active);
+    const values=[user,policy,account].map((s,i)=>key(s.data(),i));
+    const stops=refs.map((ref,i)=>onSnapshot(ref,s=>{
+      if(!s.metadata.fromCache && key(s.data(),i)!==values[i])changed();
+    },changed));
+    return ()=>stops.forEach(stop=>stop());
+  }};
 }

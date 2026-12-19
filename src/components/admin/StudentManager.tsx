@@ -1,3 +1,6 @@
+import {CourseAccess,StudentID,manageID} from './MaxUpID';
+import {doc,updateDoc} from 'firebase/firestore';
+import {db} from '../../lib/firebase';
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -32,9 +35,6 @@ export const StudentManager: React.FC = () => {
   const {
     students,
     courses,
-    addStudent,
-    updateStudent,
-    deleteStudent,
     lessons,
     progressMap,
     activeSubject,
@@ -132,7 +132,7 @@ export const StudentManager: React.FC = () => {
     setFullName('');
     setNickname('');
     setStudentUsername('');
-    setStudentPassword('1234');
+    setStudentPassword('');setNotice('');
     setGrade('มัธยมศึกษาปีที่ 6');
     setSchool('');
     setTargetExam('A-Level 68');
@@ -146,7 +146,7 @@ export const StudentManager: React.FC = () => {
     setFullName(student.fullName);
     setNickname(student.nickname);
     setStudentUsername(student.username || '');
-    setStudentPassword(student.password || '1234');
+    setStudentPassword('');setNotice('');
     setGrade(student.grade || 'มัธยมศึกษาปีที่ 6');
     setSchool(student.school || '');
     setTargetExam(student.targetExam || 'A-Level 68');
@@ -156,43 +156,18 @@ export const StudentManager: React.FC = () => {
     setIsAdding(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [saving,setSaving]=useState(false),[notice,setNotice]=useState('');
+  const handleSubmit = async (e:React.FormEvent)=>{
     e.preventDefault();
-    if (!fullName.trim() || !nickname.trim()) return;
-
-    const finalUsername = (studentUsername.trim() || nickname.trim()).toLowerCase();
-    const finalPassword = studentPassword.trim() || '1234';
-    const finalEnrolled = enrolledCourseIds.length > 0 ? enrolledCourseIds : [courses[0]?.id || 'MATH_JUNIOR_FUNDENMENTAL_01'];
-
-    if (editingStudent) {
-      updateStudent({
-        ...editingStudent,
-        fullName: fullName.trim(),
-        nickname: nickname.trim(),
-        username: finalUsername,
-        password: finalPassword,
-        grade,
-        school: school.trim(),
-        targetExam,
-        targetFaculty: targetFaculty.trim(),
-        enrolledCourseIds: finalEnrolled,
-      });
-    } else {
-      addStudent({
-        fullName: fullName.trim(),
-        nickname: nickname.trim(),
-        username: finalUsername,
-        password: finalPassword,
-        grade,
-        school: school.trim(),
-        targetExam,
-        targetFaculty: targetFaculty.trim(),
-        enrolledCourseIds: finalEnrolled,
-        isActive: true,
-      });
-    }
-
-    setIsAdding(false);
+    if(saving||!fullName.trim()||!nickname.trim())return;
+    setNotice('');setSaving(true);
+    const profile={fullName:fullName.trim(),nickname:nickname.trim(),grade,school:school.trim(),targetExam,targetFaculty:targetFaculty.trim(),enrolledCourseIds};
+    try{
+      if(editingStudent)await updateDoc(doc(db,'users',editingStudent.id),profile);
+      else await manageID({action:'create',profile:{...profile,username:studentUsername.trim().toLowerCase()},password:studentPassword});
+      setStudentPassword('');setIsAdding(false);
+      setNotice(editingStudent?'บันทึกคอร์สและข้อมูลแล้ว':'สร้าง MaxUp ID สำเร็จ · ใช้ได้ทั้งสองเว็บ');
+    }catch(err){setNotice(err instanceof Error?err.message:'บันทึกไม่สำเร็จ')}finally{setSaving(false)}
   };
 
   return (
@@ -225,6 +200,8 @@ export const StudentManager: React.FC = () => {
       </div>
 
 
+      <CourseAccess/>
+      {notice&&<p role="status" className="p-3 text-sm bg-blue-50 text-blue-950 rounded-xl">{notice}</p>}
       {/* Sub-Tabs: Students vs Groups */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
         <button
@@ -354,26 +331,15 @@ export const StudentManager: React.FC = () => {
                   type="text"
                   required
                   placeholder="somchai, nonny"
-                  value={studentUsername}
+                  readOnly={!!editingStudent} value={studentUsername}
                   onChange={(e) => setStudentUsername(e.target.value)}
                   className="w-full bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-800"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {tx('รหัสผ่าน *', 'Password *')}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="1234"
-                  value={studentPassword}
-                  onChange={(e) => setStudentPassword(e.target.value)}
-                  className="w-full bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-800 font-mono"
-                />
-              </div>
-
+              {!editingStudent&&<label className="text-xs font-semibold text-slate-700">รหัสผ่านเริ่มต้น *
+                <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} placeholder="อย่างน้อย 12 ตัวอักษร" value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} className="mt-1 w-full bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs"/>
+              </label>}
               {/* Course Enrollment Selection */}
               <div className="sm:col-span-2 space-y-2 pt-2 border-t border-amber-200/60">
                 <div className="flex items-center justify-between">
@@ -420,7 +386,7 @@ export const StudentManager: React.FC = () => {
                 </div>
                 {enrolledCourseIds.length === 0 && (
                   <p className="text-[11px] text-red-500 font-medium">
-                    {tx('กรุณาเลือกวิชาที่นักเรียนลงทะเบียนอย่างน้อย 1 คอร์ส', 'Please select at least one course')}
+                    {tx('หากไม่ได้ลงคอร์ส จะยังไม่เห็นข้อสอบ', 'No quiz access without a course')}
                   </p>
                 )}
               </div>
@@ -429,13 +395,13 @@ export const StudentManager: React.FC = () => {
             <div className="flex justify-end gap-2 pt-3 border-t border-amber-100">
               <button
                 type="button"
-                onClick={() => setIsAdding(false)}
+                disabled={saving} onClick={() => {setIsAdding(false);setStudentPassword('')}}
                 className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900"
               >
                 {tx('ยกเลิก', 'Cancel')}
               </button>
               <button
-                type="submit"
+                type="submit" disabled={saving}
                 className="px-5 py-2 text-xs font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-lg shadow-xs"
               >
                 {editingStudent ? tx('บันทึกการแก้ไข', 'Save Changes') : tx('เพิ่มนักเรียน', 'Add Student')}
@@ -713,7 +679,7 @@ export const StudentManager: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-blue-900 text-white font-bold flex items-center justify-center text-sm shadow-xs">
-                        {st.nickname.slice(0, 2)}
+                        {(st.nickname||st.username||'').slice(0, 2)}
                       </div>
                       <div>
                         <h3 className="font-bold text-slate-900 text-base">{st.nickname}</h3>
@@ -750,10 +716,7 @@ export const StudentManager: React.FC = () => {
                         <span className="font-medium text-[#1F1B16]">{st.targetFaculty}</span>
                       </div>
                     )}
-                    <div className="flex items-center gap-2 text-[#5E554A]">
-                      <Lock className="w-4 h-4 text-[#7B7266] shrink-0" strokeWidth={1.5} />
-                      <span>{tx('รหัสผ่าน:', 'Password:')} <span className="font-mono text-[#1F1B16]">{st.password || '1234'}</span></span>
-                    </div>
+                    <StudentID student={st}/>
                   </div>
 
                   {/* Progress bar */}
@@ -802,17 +765,7 @@ export const StudentManager: React.FC = () => {
                     >
                       {tx('แก้ไข', 'Edit')}
                     </button>
-                    <button
-                      onClick={() => {
-                        if (window.confirm(tx(`ยืนยันการลบนักเรียน "${st.nickname}" หรือไม่?`, `Delete student "${st.nickname}"?`))) {
-                          deleteStudent(st.id);
-                        }
-                      }}
-                      className="text-slate-400 hover:text-red-600 p-1 rounded-lg transition-colors cursor-pointer"
-                      title={tx('ลบบัญชีนักเรียน', 'Delete student')}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+
                   </div>
                 </div>
               </div>
@@ -929,7 +882,9 @@ export const StudentManager: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Sub-Tabs: Topics vs Lesson Logs */}
+                  <CourseAccess/>
+      {notice&&<p role="status" className="p-3 text-sm bg-blue-50 text-blue-950 rounded-xl">{notice}</p>}
+      {/* Sub-Tabs: Topics vs Lesson Logs */}
                   <div className="px-6 pt-3 bg-[#FFFDF7] flex items-center gap-2 border-b border-amber-200/50 shrink-0">
                     <button
                       onClick={() => setInspectorTab('topics')}

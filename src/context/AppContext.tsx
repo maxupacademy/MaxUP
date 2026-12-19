@@ -813,7 +813,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const remoteStudents: UserProfile[] = [];
           snapshot.forEach((docItem) => {
             const data = docItem.data() as UserProfile;
-            if (data.role === 'student' && data.id !== 'student_phoom' && data.id !== 'student_fah') {
+            if (data.role === 'student') {
               remoteStudents.push(data);
             }
           });
@@ -983,64 +983,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signUpStudent = async ():Promise<void> => { throw Error('กรุณาติดต่อสถาบันเพื่อรับ MaxUp ID'); };
 
-  const enrollCourseWithPasscode = async (courseId: string, passcode: string): Promise<boolean> => {
-    if (!currentUser) return false;
-    const targetCourse = courses.find((c) => c.id === courseId);
-    if (!targetCourse) throw new Error('ไม่พบคอร์สเรียนนี้ในระบบ');
-
-    const expectedPasscode = targetCourse.passcode?.trim().toUpperCase();
-    const inputPasscode = passcode.trim().toUpperCase();
-    if (expectedPasscode && inputPasscode !== expectedPasscode) {
-      throw new Error(`รหัสเข้าคอร์ส "${targetCourse.name}" ไม่ถูกต้อง กรุณาตรวจสอบกับคุณครู Max`);
-    }
-
-    const currentCourses = currentUser.enrolledCourseIds || [];
-    if (!currentCourses.includes(courseId)) {
-      const updatedEnrolled = [...currentCourses, courseId];
-      const updatedStudent: UserProfile = {
-        ...currentUser,
-        enrolledCourseIds: updatedEnrolled,
-      };
-
-      setCurrentUser(updatedStudent);
-      setStudents((prev) => prev.map((s) => (s.id === currentUser.id ? updatedStudent : s)));
-      setDoc(doc(db, 'users', currentUser.id), updatedStudent).catch(() => {});
-    }
+  // Only administrators can grant course access. Never simulate a successful write locally.
+  const enrollCourseWithPasscode = async (courseId:string):Promise<boolean>=>{
+    if(!currentUser?.enrolledCourseIds?.includes(courseId))throw Error('กรุณาติดต่อสถาบันเพื่อเพิ่มคอร์สใน MaxUp ID');
     setActiveCourseId(courseId);
     return true;
   };
-
-  // นักเรียนกรอกรหัสเข้าคอร์ส (Passcode) โดยตรงเพื่อค้นหาและเพิ่มคอร์สเข้าโปรไฟล์ทันที
-  const enrollByPasscode = async (passcode: string): Promise<Course> => {
-    if (!currentUser) throw new Error('กรุณาเข้าสู่ระบบก่อนทำรายการ');
-    const cleanPass = passcode.trim().toUpperCase();
-    if (!cleanPass) throw new Error('กรุณากรอกรหัสเข้าคอร์ส');
-
-    const matchedCourse = courses.find(
-      (c) =>
-        (c.passcode && c.passcode.trim().toUpperCase() === cleanPass) ||
-        c.code.trim().toUpperCase() === cleanPass
-    );
-
-    if (!matchedCourse) {
-      throw new Error(`ไม่พบคอร์สที่ตรงกับรหัส "${passcode}" กรุณาตรวจสอบรหัสที่คุณครู Max แจ้ง`);
-    }
-
-    const currentCourses = currentUser.enrolledCourseIds || [];
-    if (!currentCourses.includes(matchedCourse.id)) {
-      const updatedEnrolled = [...currentCourses, matchedCourse.id];
-      const updatedStudent: UserProfile = {
-        ...currentUser,
-        enrolledCourseIds: updatedEnrolled,
-      };
-      setCurrentUser(updatedStudent);
-      setStudents((prev) => prev.map((s) => (s.id === currentUser.id ? updatedStudent : s)));
-      setDoc(doc(db, 'users', currentUser.id), updatedStudent).catch(() => {});
-    }
-
-    setActiveCourseId(matchedCourse.id);
-    return matchedCourse;
+  const enrollByPasscode = async ():Promise<Course>=>{
+    throw Error('กรุณาติดต่อสถาบันเพื่อเพิ่มคอร์สใน MaxUp ID');
   };
+
+  useEffect(()=>{
+    const uid=currentUser?.id;
+    if(!uid)return;
+    const close=()=>{
+      if(sessionStorage.getItem('maxup.active')!==uid)return;
+      sessionStorage.removeItem('maxup.active');
+      setCurrentUser(null);setStudents([]);setPayments([]);
+      void maxID.logout();
+    };
+    const stop=onSnapshot(doc(db,'maxupAccounts',uid),snap=>{
+      if(!snap.metadata.fromCache&&!snap.data()?.active)close();
+    },close);
+    const profile=onSnapshot(doc(db,'users',uid),snap=>{
+      if(snap.metadata.fromCache)return;
+      const data=snap.data();
+      if(!data||data.isActive===false)return close();
+      const {password:discarded,...values}=data;
+      setCurrentUser(prev=>prev?.id===uid?{...prev,...values,id:uid,role:prev.role}:prev);
+    },close);
+    return ()=>{stop();profile()};
+  },[currentUser?.id]);
 
   const logout = () => {
     sessionStorage.removeItem('maxup.active');

@@ -44,7 +44,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
     currentUserRole,
     currentUser,
     students,
-    courses,
+    courses: allCourses,
     activeCourseId,
     schedulePlans,
     pendingSchedulePlans,
@@ -56,7 +56,13 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
 
   const { tx } = useLanguage();
 
-  const [filterCourseId, setFilterCourseId] = useState<string>(activeCourseId || 'all');
+  const courses = currentUserRole === 'admin'
+    ? allCourses
+    : allCourses.filter(course => currentUser?.enrolledCourseIds?.includes(course.id));
+  const [requestedCourseId, setFilterCourseId] = useState<string>(activeCourseId || 'all');
+  const filterCourseId = currentUserRole === 'admin'
+    ? requestedCourseId
+    : courses.find(course => course.id === activeCourseId)?.id || courses[0]?.id;
   const [filterStudentId, setFilterStudentId] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<'all' | 'upcoming' | 'completed'>('all');
   const [filterPayment, setFilterPayment] = useState<'all' | 'pending' | 'slip_uploaded' | 'paid'>('all');
@@ -127,6 +133,10 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
     // Deduplicate slots so that duplicate upcoming / completed pairs on the same date/time/course appear as a single unified card
     const slotMap = new Map<string, StudySchedulePlan>();
     list.forEach((p) => {
+      if (currentUserRole === 'student' && (
+        !currentUser?.enrolledCourseIds?.includes(p.courseId) ||
+        (p.studentId !== 'all' && p.studentId !== currentUser.id && !p.studentIds?.includes(currentUser.id))
+      )) return;
       const slotKey = `${p.date}_${p.startTime || '17:00'}_${p.courseId || ''}`;
       const existing = slotMap.get(slotKey);
       if (!existing) {
@@ -142,18 +152,11 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
     });
 
     return Array.from(slotMap.values());
-  }, [schedulePlans, lessons]);
+  }, [schedulePlans, lessons, currentUserRole, currentUser]);
 
   // Filter plans based on role and active filters
-  const visiblePlans = unifiedSchedulePlans.filter((plan) => {
-    // If student, show if for all or matches current user or in studentIds
-    if (currentUserRole === 'student') {
-      const isForMe =
-        plan.studentId === 'all' ||
-        plan.studentId === currentUser?.id ||
-        (plan.studentIds && plan.studentIds.includes(currentUser?.id || ''));
-      if (!isForMe) return false;
-    } else {
+  const accessiblePlans = unifiedSchedulePlans.filter((plan) => {
+    if (currentUserRole === 'admin') {
       // Teacher filter by student
       if (filterStudentId !== 'all') {
         const matches =
@@ -168,6 +171,10 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
       return false;
     }
 
+    return true;
+  });
+
+  const visiblePlans = accessiblePlans.filter((plan) => {
     // Filter by status
     if (filterStatus !== 'all' && plan.status !== filterStatus) {
       return false;
@@ -191,8 +198,8 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
     .reduce((sum, p) => sum + (p.durationHours || 0), 0)
     .toFixed(1);
 
-  const pendingSlipsCount = unifiedSchedulePlans.filter((p) => p.paymentStatus === 'slip_uploaded').length;
-  const totalPaidAmount = unifiedSchedulePlans
+  const pendingSlipsCount = accessiblePlans.filter((p) => p.paymentStatus === 'slip_uploaded').length;
+  const totalPaidAmount = accessiblePlans
     .filter((p) => p.paymentStatus === 'paid')
     .reduce((sum, p) => sum + (p.priceAmount || 0), 0);
 
@@ -397,7 +404,10 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2 pt-2 text-xs print:hidden">
-          {courses.length > 1 && (
+          {currentUserRole === 'student' && courses.length > 0 && (
+            <strong className="px-3 py-2 text-blue-900">{courses.find(course => course.id === filterCourseId)?.name}</strong>
+          )}
+          {currentUserRole === 'admin' && courses.length > 1 && (
             <select
               value={filterCourseId}
               onChange={(e) => setFilterCourseId(e.target.value)}

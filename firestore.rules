@@ -6,53 +6,81 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function enrolled(uid) {
+      return isSignedIn() && request.auth.uid == uid && request.auth.token.maxup == true
+        && get(/databases/$(database)/documents/maxupAccounts/$(uid)).data.active == true;
+    }
     function isAdmin() {
-      return isSignedIn() && (
-        request.auth.token.email == 'tanadod555@gmail.com' ||
-        request.auth.token.email == '6531034333@student.chula.ac.th' ||
-        request.auth.token.email == 'max@maxup-tutor.com' ||
-        request.auth.token.admin == true
-      );
+      return isSignedIn() && enrolled(request.auth.uid) && request.auth.token.admin == true;
     }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    function isOwner(userId) { return enrolled(userId); }
+    match /maxupPapers/{paper} {
+      allow get: if resource.data.active == true;
+      allow create: if isAdmin() && paper.matches('[a-f0-9-]{36}')
+        && request.resource.data.keys().hasOnly(['ids','active'])
+        && request.resource.data.active == true
+        && request.resource.data.ids is list && request.resource.data.ids.size() > 0
+        && request.resource.data.ids.size() <= 600;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
     }
-
-    // Users collection (real profiles)
-    match /users/{userId} {
-      allow read: if true;
-      allow write: if true; // Allows sign up & profile creation
+    match /maxupAccounts/{uid} {
+      allow get: if enrolled(uid);
+      match /events/{event} {
+        allow read: if enrolled(uid);
+        allow create: if enrolled(uid) && event.matches('[a-f0-9-]{36}')
+          && request.resource.data.time is int
+          && request.resource.data.time <= request.time.toMillis()+300000
+          && validEvent(request.resource.data);
+        allow update: if enrolled(uid) && request.resource.data == resource.data;
+      }
+    }
+    function validEvent(e) {
+      return (e.kind == 'answer' && e.keys().hasOnly(['kind','time','question','choice','ok'])
+        && e.question is string && e.question.size() <= 128 && e.ok is bool
+        && ((e.choice is int && e.choice >= 0 && e.choice <= 5) || (e.choice is string && e.choice.size() <= 500)))
+        || (e.kind == 'exam' && e.keys().hasOnly(['kind','time','title','score','total'])
+        && e.title is string && e.title.size() <= 240 && e.score is int && e.total is int
+        && e.total > 0 && e.score >= 0 && e.score <= e.total)
+        || (e.kind == 'remove' && e.keys().hasOnly(['kind','time','target'])
+        && e.target is string && e.target.matches('[a-f0-9-]{36}'));
+    }
+    match /users/{uid} {
+      allow get: if enrolled(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && !('password' in request.resource.data);
+      allow update: if !('password' in request.resource.data) && (isAdmin() ||
+        (enrolled(uid) && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['avatarUrl','nickname','targetExam','targetFaculty','grade','school'])));
+      allow delete: if isAdmin();
     }
 
     // Courses & Syllabus
     match /courses/{courseId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
 
     // Lessons collection
     match /lessons/{lessonId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
 
     // Homework collection
     match /homeworks/{homeworkId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
 
     // Materials collection
     match /materials/{materialId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
 
     // Progress collection
     match /progress/{progressId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if isOwner(progressId) || isAdmin();
     }
 
     // Payments collection (PromptPay notifications & verification)
@@ -66,9 +94,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Catch-all (restricted to signed-in users instead of public open access)
-    match /{document=**} {
-      allow read, write: if isSignedIn();
+    match /settings/{setting} { allow read: if isSignedIn(); }
+    match /schedules/{item} { allow read: if isSignedIn(); }
+    match /study_groups/{item} { allow read: if isSignedIn(); }
+    match /{other}/{document=**} {
+      allow read, write: if !(other in ['users','maxupAccounts','payments','maxupPapers']) && isAdmin();
     }
   }
 }

@@ -44,6 +44,8 @@ export const OFFICIAL_DEFAULT_COURSES: Course[] = [
   COURSE_BIO_SENIOR,
 ];
 import { db } from '../lib/firebase';
+import * as maxID from '../lib/maxup-id';
+import { getDocFromServer } from 'firebase/firestore';
 import {
   collection,
   doc,
@@ -140,7 +142,7 @@ interface AppContextType {
   isAuthLoading: boolean;
   authError: string | null;
   clearAuthError: () => void;
-  loginWithUsernameAndPassword: (identifier: string, pass: string) => Promise<void>;
+  loginWithUsernameAndPassword: (identifier: string, pass: string, central?: boolean) => Promise<void>;
   signUpStudent: (
     fullName: string,
     nickname: string,
@@ -370,6 +372,7 @@ const sanitizeCourseTopics = (courseList: Course[]): Course[] => {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Authentication state - Starts strictly as NULL so user lands on login page!
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
+    if(import.meta.env.VITE_MAXUP_ID_ONLY === 'true' || sessionStorage.getItem('maxup.active'))return null;
     const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}auth_user`);
     if (saved) {
       try {
@@ -385,6 +388,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return null;
   });
 
+  useEffect(()=>{
+    if(!sessionStorage.getItem('maxup.active'))return;
+    let cancelled=false;
+    maxID.restore().then(async account=>{
+      if(!account || account.uid!==sessionStorage.getItem('maxup.active'))return;
+      const snap=await getDocFromServer(doc(db,'users',account.uid));
+      if(cancelled || !snap.exists() || snap.data().isActive===false || sessionStorage.getItem('maxup.active')!==account.uid)return;
+      const {password:discarded,...data}=snap.data();
+      setCurrentUser({...data,id:account.uid,role:account.admin?'admin':'student'} as UserProfile);
+    }).catch(()=>{if(!cancelled)sessionStorage.removeItem('maxup.active')});
+    return ()=>{cancelled=true};
+  },[]);
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -650,8 +665,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Persistence to localStorage (Instant, durable and completely stable without layout jitter)
   useEffect(() => {
-    if (currentUser) {
-      safeSetLocalStorage(`${STORAGE_KEY_PREFIX}auth_user`, safeJsonStringify(currentUser));
+    if (currentUser && !sessionStorage.getItem('maxup.active')) {
+      const {password: discarded,...profile}=currentUser;
+      safeSetLocalStorage(`${STORAGE_KEY_PREFIX}auth_user`, safeJsonStringify(profile));
     } else {
       localStorage.removeItem(`${STORAGE_KEY_PREFIX}auth_user`);
     }
@@ -823,11 +839,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     // 4. Realtime Users Listener (Students & Accounts)
-    const unsubUsers = onSnapshot(
+    const unsubUsers = (import.meta.env.VITE_MAXUP_ID_ONLY === 'true' && currentUser?.role !== 'admin') ? ()=>{} : onSnapshot(
       collection(db, 'users'),
       (snapshot) => {
         if (snapshot.empty) {
-          safeSetDoc(doc(db, 'users', INITIAL_ADMIN.id), INITIAL_ADMIN);
+          setStudents([]);
         } else {
           const remoteStudents: UserProfile[] = [];
           snapshot.forEach((docItem) => {
@@ -983,7 +999,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Teacher: Maxnum / Maxnum
   // Student 1: phoom / 1234 (คอร์สเคมี)
   // Student 2: fah / 1234 (คอร์สเคมี)
-  const loginWithUsernameAndPassword = async (identifier: string, pass: string) => {
+  const loginWithUsernameAndPassword = async (identifier: string, pass: string, central = false) => {
+    if (central || import.meta.env.VITE_MAXUP_ID_ONLY === 'true') {
+      setIsAuthLoading(true);
+      setAuthError(null);
+      try {
+        const account = await maxID.login(identifier, pass);
+        const snap = await getDocFromServer(doc(db, 'users', account.uid));
+        if (!snap.exists() || snap.data().isActive === false) throw Error('inactive');
+        const { password: discarded, ...data } = snap.data();
+        const profile = { ...data, id: account.uid, role: account.admin ? 'admin' : 'student' } as UserProfile;
+        sessionStorage.setItem('maxup.active', account.uid);
+        setCurrentUser(profile);
+        setActiveCourseId(profile.enrolledCourseIds?.[0] || courses[0]?.id || '');
+      } catch {
+        await maxID.logout().catch(()=>{});
+        const message='ยืนยัน MaxUp ID ไม่ได้ กรุณาตรวจสอบบัญชีหรือสอบถามสถาบัน';
+        setAuthError(message);
+        throw Error(message);
+      } finally { setIsAuthLoading(false); }
+      return;
+    }
+    sessionStorage.removeItem('maxup.active');
+    await maxID.logout();
     setIsAuthLoading(true);
     setAuthError(null);
 
@@ -1046,8 +1084,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (matchedStudent) {
-      const expectedPass = matchedStudent.password || '1234';
-      if (cleanPass === expectedPass) {
+      const expectedPass = matchedStudent.password;
+      if (expectedPass && cleanPass === expectedPass && matchedStudent.isActive !== false) {
         setCurrentUser(matchedStudent);
         const primaryCourse =
           matchedStudent.enrolledCourseIds?.[0] ||
@@ -1083,6 +1121,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAuthLoading(true);
     setAuthError(null);
 
+    if(import.meta.env.VITE_MAXUP_ID_ONLY==='true'){setIsAuthLoading(false);throw Error('MaxUp ID only')}
     const cleanUsername = username.trim().toLowerCase();
     if (cleanUsername === 'maxnum' || cleanUsername === 'max') {
       setIsAuthLoading(false);
@@ -1203,6 +1242,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    sessionStorage.removeItem('maxup.active');
+    void maxID.logout();
     setCurrentUser(null);
     localStorage.removeItem(`${STORAGE_KEY_PREFIX}auth_user`);
   };

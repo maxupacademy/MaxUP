@@ -35,6 +35,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
   const { tx } = useLanguage();
 
+  const onlyID=import.meta.env.VITE_MAXUP_ID_ONLY==='true';
+  const [central,setCentral]=useState(onlyID);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [username, setUsername] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -60,7 +62,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     if (!username.trim() || !password.trim()) return;
 
     try {
-      await loginWithUsernameAndPassword(username, password);
+      await loginWithUsernameAndPassword(username, password, central);
       onLoginSuccess?.();
     } catch {
       // Error is stored in authError
@@ -201,7 +203,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
         <div className="w-full max-w-md bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-xs text-[#1F1B16]">
           {/* Segmented Control Switcher */}
           <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 border border-stone-200/80 rounded-xl mb-6">
-            {(['signin', 'signup'] as const).map((mode) => (
+            {(['signin', 'signup'] as const).filter(mode=>!onlyID||mode==='signin').map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -244,6 +246,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           {/* ─── Sign In Form ─── */}
           {authMode === 'signin' ? (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <label className="block text-sm text-slate-700">ระบบบัญชี
+                <select disabled={onlyID} className="w-full bg-slate-50 rounded-xl p-3" value={central?'maxup':'legacy'} onChange={e=>{setCentral(e.target.value==='maxup');setPassword('');clearAuthError()}}>
+                  {!onlyID && <option value="legacy">บัญชีเว็บเดิม</option>}
+                  <option value="maxup">MaxUp ID · ใช้ร่วมกับ Quiz</option>
+                </select>
+              </label>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   {tx('ชื่อผู้ใช้งาน', 'Username')}

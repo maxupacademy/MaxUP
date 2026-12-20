@@ -256,6 +256,14 @@ export const StudentDashboardHome: React.FC<StudentDashboardHomeProps> = ({ setC
         <ExternalLink className="h-5 w-5 shrink-0 text-[#0B48A1] transition-transform group-hover:translate-x-0.5" />
       </a>
 
+      <a href="https://maxup-flashcard.ax-ps--uiz.workers.dev/" target="_blank" rel="noreferrer" className="group flex min-h-16 items-center justify-between gap-4 rounded-2xl border border-violet-200 bg-violet-50 px-5 py-4 text-[#001B48] transition-colors hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B48A1]">
+        <div>
+          <p className="font-bold">{tx('ทบทวนด้วย MaxUp Flashcard', 'Review with MaxUp Flashcard')}</p>
+          <p className="mt-1 text-sm text-slate-600">{tx('ใช้ MaxUp ID เดิม เลือกหัวข้อจากหลักสูตรเดียวกับ Quiz', 'Use your MaxUp ID and choose a topic from the Quiz syllabus')}</p>
+        </div>
+        <ExternalLink className="h-5 w-5 shrink-0 text-[#7C3AED] transition-transform group-hover:translate-x-0.5" />
+      </a>
+
       {isEnrollOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" onClick={(event) => { if (event.target === event.currentTarget) setIsEnrollOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="enroll-course-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">

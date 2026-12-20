@@ -303,7 +303,7 @@ export const StudentManager: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  placeholder="A-Level 68 / กสพท"
+                  placeholder={tx('เช่น A-Level 68 / กสพท', 'e.g. A-Level / medical school entrance exam')}
                   value={targetExam}
                   onChange={(e) => setTargetExam(e.target.value)}
                   className="w-full bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs text-slate-800"
@@ -337,8 +337,8 @@ export const StudentManager: React.FC = () => {
                 />
               </div>
 
-              {!editingStudent&&<label className="text-xs font-semibold text-slate-700">รหัสผ่านเริ่มต้น *
-                <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} placeholder="อย่างน้อย 12 ตัวอักษร" value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} className="mt-1 w-full bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs"/>
+              {!editingStudent&&<label className="text-xs font-semibold text-slate-700">{tx('รหัสผ่านเริ่มต้น *', 'Temporary password *')}
+                <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} placeholder={tx('อย่างน้อย 12 ตัวอักษร', 'At least 12 characters')} value={studentPassword} onChange={e=>setStudentPassword(e.target.value)} className="mt-1 w-full bg-white border border-amber-200 rounded-lg px-3 py-2 text-xs"/>
               </label>}
               {/* Course Enrollment Selection */}
               <div className="sm:col-span-2 space-y-2 pt-2 border-t border-amber-200/60">
@@ -551,8 +551,8 @@ export const StudentManager: React.FC = () => {
               <h3 className="text-base font-bold text-slate-800">{tx('ยังไม่มีกลุ่มเรียนที่จัดไว้', 'No study groups created yet')}</h3>
               <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                 {tx(
-                  'กดปุ่ม "+ สร้างกลุ่มใหม่" ด้านบนเพื่อตั้งค่ากลุ่มนักเรียนที่เรียนด้วยกันบ่อยๆ',
-                  'Click "+ New Group" above to create reusable groups of students.'
+                  'กดปุ่มสร้างกลุ่มใหม่ด้านบนเพื่อตั้งค่ากลุ่มนักเรียนที่เรียนด้วยกันบ่อยๆ',
+                  'Select “New Group” above to create reusable groups of students.'
                 )}
               </p>
             </div>
@@ -578,7 +578,7 @@ export const StudentManager: React.FC = () => {
                         <button
                           onClick={() => handleOpenEditGroup(grp)}
                           className="p-1.5 text-slate-400 hover:text-blue-900 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                          title="แก้ไขกลุ่ม"
+                          title={tx('แก้ไขกลุ่ม', 'Edit group')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -589,7 +589,7 @@ export const StudentManager: React.FC = () => {
                             }
                           }}
                           className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                          title="ลบกลุ่ม"
+                          title={tx('ลบกลุ่ม', 'Delete group')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -673,7 +673,7 @@ export const StudentManager: React.FC = () => {
             return (
               <div
                 key={st.id}
-                className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between space-y-4"
+                className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-all flex h-full flex-col justify-between space-y-4"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -704,12 +704,14 @@ export const StudentManager: React.FC = () => {
                   </div>
 
                   <div className="mt-3 space-y-2 text-xs text-[#5E554A]">
-                    {st.school && (
-                      <div className="flex items-center gap-2">
-                        <School className="w-4 h-4 text-[#7B7266] shrink-0" strokeWidth={1.5} />
-                        <span>{st.school}</span>
-                      </div>
-                    )}
+                    <div className="flex min-h-[1.25rem] items-center gap-2">
+                      {st.school ? (
+                        <>
+                          <School className="w-4 h-4 text-[#7B7266] shrink-0" strokeWidth={1.5} />
+                          <span>{st.school}</span>
+                        </>
+                      ) : <span aria-hidden="true" />}
+                    </div>
                     {st.targetFaculty && (
                       <div className="flex items-center gap-2">
                         <Target className="w-4 h-4 text-amber-600 shrink-0" strokeWidth={1.5} />

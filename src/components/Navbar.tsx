@@ -35,16 +35,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     currentUser,
     currentUserRole,
     logout,
-    courses,
-    activeCourseId,
-    setActiveCourseId,
     pendingSchedulePlans,
   } = useApp();
 
   const { tx } = useLanguage();
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const passwordDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = passwordDialogRef.current;
+    if (isPasswordModalOpen && dialog && !dialog.open) dialog.showModal();
+  }, [isPasswordModalOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -75,8 +79,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const tabs = currentUserRole === 'admin' ? adminTabs : studentTabs;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200/80">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-0 z-40 min-w-0 overflow-x-clip bg-white/95 backdrop-blur-xs border-b border-slate-200/80">
+      <div className="max-w-7xl mx-auto min-w-0 px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Brand Logo & Mascot */}
         <div
           onClick={() => setCurrentTab(currentUserRole === 'admin' ? 'overview' : 'home')}
@@ -100,7 +104,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Center: Quiet Navigation Tabs */}
-        <nav className="hidden md:flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl shrink-0">
+        <nav className="hidden lg:flex min-w-0 flex-1 items-center justify-center gap-1 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl">
           {tabs.map((tab) => {
             const isActive =
               currentTab === tab.id ||
@@ -117,7 +121,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 {isActive && (
                   <motion.div
-                    layoutId="navbar-active-pill"
+                    layout="position"
+                    layoutId="navbar-active-pill-desktop"
                     className="absolute inset-0 bg-[#001B48] rounded-lg"
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   />
@@ -139,47 +144,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Right: Course Switcher, Language Switcher, Action & User Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Quick Course Selector (Hidden on CourseLearningHub where its own course switcher lives) */}
-          {!['learning-hub', 'my-syllabus', 'my-materials', 'my-videos'].includes(currentTab) && (() => {
-            const visibleCourses = currentUserRole === 'admin'
-              ? courses
-              : courses.filter(
-                  (c) =>
-                    (currentUser?.enrolledCourseIds || []).includes(c.id) ||
-                    (currentUser?.enrolledCourseIds || []).includes(c.code)
-                );
-
-            if (visibleCourses.length === 0) return null;
-
-            return (
-              <div className="relative shrink-0 hidden sm:block">
-                <select
-                  value={activeCourseId}
-                  onChange={(e) => setActiveCourseId(e.target.value)}
-                  className="bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 py-1.5 pl-2.5 pr-6 rounded-xl focus:ring-2 focus:ring-[#0B48A1]/30 focus:outline-none cursor-pointer max-w-[160px] truncate transition-colors"
-                  title={tx('เลือกคอร์สเรียน', 'Select Course')}
-                >
-                  {visibleCourses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          })()}
-
+        {/* Right: Language Switcher, Action & User Profile */}
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Unified Schedule Ahead & Log Lesson button for Admin */}
-          {currentUserRole === 'admin' && (
+          {currentUserRole === 'admin' && !['overview', 'schedule'].includes(currentTab) && (
             <button
               onClick={() => onOpenLessonModal()}
               className="relative flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#FF7A00] hover:bg-[#F55D00] active:scale-[0.98] transition-colors rounded-xl whitespace-nowrap cursor-pointer shrink-0"
               title={tx('ลงตารางสอนล่วงหน้า หรือ บันทึกคาบที่สอนแล้ว', 'Schedule Ahead or Log Lesson')}
             >
               <PlusCircle className="w-4 h-4 text-white" strokeWidth={1.5} />
-              <span>{tx('เพิ่มคาบสอน', 'Add session')}</span>
+              <span className="hidden xl:inline">{tx('เพิ่มคาบเรียน', 'Add Session')}</span>
               {pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
                 <span
                   className="ml-0.5 min-w-[18px] h-[18px] px-1 bg-[#001B48] text-white text-[10px] font-medium tabular-nums rounded-md flex items-center justify-center"
@@ -254,7 +229,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
 
                 <div className="p-1">
-                  <button className="w-full rounded-xl px-3 py-3 text-left text-xs font-semibold hover:bg-blue-50" onClick={()=>{setIsUserMenuOpen(false);document.querySelector<HTMLDialogElement>('#mxChangePassword')?.showModal()}}>เปลี่ยนรหัสผ่าน MaxUp ID</button>
+                  <button className="w-full rounded-xl px-3 py-3 text-left text-xs font-semibold hover:bg-blue-50 cursor-pointer" onClick={()=>{setIsUserMenuOpen(false);setIsPasswordModalOpen(true)}}>{tx('เปลี่ยนรหัสผ่าน MaxUp ID', 'Change MaxUp ID password')}</button>
                   <button
                     onClick={() => {
                       setIsUserMenuOpen(false);
@@ -284,10 +259,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile/Tablet Secondary Nav Bar */}
-      <div className="md:hidden flex items-center justify-between overflow-x-auto no-scrollbar px-3 py-1.5 gap-1.5 border-t border-slate-100 bg-white">
+      <div className="lg:hidden flex items-center justify-between overflow-x-auto no-scrollbar px-3 py-1.5 gap-1.5 border-t border-slate-100 bg-white">
         <div className="flex items-center gap-1">
           {tabs.map((tab) => {
-            const isActive = currentTab === tab.id;
+            const isActive =
+              currentTab === tab.id ||
+              (tab.id === 'learning-hub' && ['my-syllabus', 'my-materials', 'my-videos'].includes(currentTab));
             const Icon = tab.icon;
             return (
               <button
@@ -306,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </div>
       </div>
-      <dialog id="mxChangePassword" className="m-auto rounded-3xl p-6 w-[min(92vw,420px)] backdrop:bg-slate-950/50" onClose={e=>{e.currentTarget.querySelector('form')?.reset();const out=e.currentTarget.querySelector('output');if(out)out.textContent=''}}>
+      {isPasswordModalOpen && <dialog ref={passwordDialogRef} id="mxChangePassword" className="m-auto rounded-3xl p-6 w-[min(92vw,420px)] backdrop:bg-slate-950/50" onClose={e=>{e.currentTarget.querySelector('form')?.reset();const out=e.currentTarget.querySelector('output');if(out)out.textContent='';setIsPasswordModalOpen(false)}}>
         <form className="grid gap-3 text-sm text-slate-900" onSubmit={async e=>{
           e.preventDefault();
           const form=e.currentTarget,fields=new FormData(form),out=form.querySelector('output')!,button=form.querySelector('button[type=submit]') as HTMLButtonElement;
@@ -320,9 +297,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <h2 className="font-bold text-lg">เปลี่ยนรหัสผ่าน MaxUp ID</h2>
           {['old','next','repeat'].map((name,i)=><input key={name} name={name} type="password" className="p-3 border rounded-xl" required minLength={i?12:1} maxLength={128} autoComplete={i?'new-password':'current-password'} placeholder={['รหัสผ่านปัจจุบัน','รหัสใหม่อย่างน้อย 12 ตัวอักษร','ยืนยันรหัสใหม่'][i]}/>)}
           <output role="status"/><button type="submit" className="bg-blue-950 text-white rounded-xl py-3">บันทึกรหัสผ่านทั้งสองเว็บ</button>
-          <button type="button" onClick={e=>e.currentTarget.closest('dialog')?.close()}>ปิด</button>
+          <button type="button" onClick={e=>e.currentTarget.closest('dialog')?.close()} className="cursor-pointer">{tx('ปิด', 'Close')}</button>
         </form>
-      </dialog>
+      </dialog>}
     </header>
   );
 };

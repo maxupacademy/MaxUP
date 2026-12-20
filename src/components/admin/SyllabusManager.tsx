@@ -523,7 +523,7 @@ export const SyllabusManager: React.FC = () => {
           </div>
 
           <button onClick={()=>setStudioOpen(true)} className="rounded-xl bg-blue-900 px-4 py-2 text-white text-sm font-semibold">
-            Content Studio · จัดการหลักสูตร
+            {tx('Content Studio · จัดการหลักสูตร', 'Content Studio · Manage syllabus')}
           </button>
         </div>
       )}
@@ -739,8 +739,8 @@ export const SyllabusManager: React.FC = () => {
         {activeSubject.topics.length === 0 ? (
           <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-200">
             <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700 mt-2">ยังไม่มีบทเรียนในวิชานี้</p>
-            <p className="text-xs text-slate-500 mt-1">กดปุ่ม "เพิ่มบทใหญ่" ด้านบนเพื่อเริ่มกำหนดสารบัญ</p>
+            <p className="text-sm font-semibold text-slate-700 mt-2">{tx('ยังไม่มีบทเรียนในวิชานี้', 'No chapters in this course yet')}</p>
+            <p className="text-xs text-slate-500 mt-1">{tx('กดปุ่ม "เพิ่มบทใหญ่" ด้านบนเพื่อเริ่มกำหนดสารบัญ', 'Select “Add chapter” above to start the syllabus')}</p>
           </div>
         ) : (
           activeSubject.topics.map((topic, index) => {
@@ -779,13 +779,13 @@ export const SyllabusManager: React.FC = () => {
                         )}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                        <span>{topic.subtopics.length} หัวข้อย่อย</span>
+                        <span>{tx(`${topic.subtopics.length} หัวข้อย่อย`, `${topic.subtopics.length} subtopics`)}</span>
                         {topicMaterials.length > 0 && (
                           <>
                             <span>·</span>
                             <span className="text-blue-900 font-semibold flex items-center gap-1">
                               <FileText className="w-3 h-3 text-red-500" />
-                              <span>เอกสาร {topicMaterials.length} ไฟล์</span>
+                              <span>{tx(`เอกสาร ${topicMaterials.length} ไฟล์`, `${topicMaterials.length} files`)}</span>
                             </span>
                           </>
                         )}
@@ -794,7 +794,7 @@ export const SyllabusManager: React.FC = () => {
                             <span>·</span>
                             <span className="text-slate-400 font-normal flex items-center gap-1">
                               <FileText className="w-3 h-3 text-slate-300" />
-                              <span>ยังไม่มีชีทแนบ</span>
+                              <span>{tx('ยังไม่มีชีทแนบ', 'No attached sheets')}</span>
                             </span>
                           </>
                         )}
@@ -813,10 +813,10 @@ export const SyllabusManager: React.FC = () => {
                           setSubModalParentId('');
                         }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-xl text-xs font-semibold cursor-pointer transition-all shrink-0 shadow-2xs"
-                        title="เพิ่มหัวข้อย่อยในบทนี้"
+                        title={tx('เพิ่มหัวข้อย่อยในบทนี้', 'Add a subtopic to this chapter')}
                       >
                         <Plus className="w-3.5 h-3.5 text-blue-700" />
-                        <span>เพิ่มหัวข้อย่อย</span>
+                        <span>{tx('เพิ่มหัวข้อย่อย', 'Add subtopic')}</span>
                       </button>
                     )}
 
@@ -866,12 +866,12 @@ export const SyllabusManager: React.FC = () => {
                               </div>
                               <div>
                                 <h4 className="font-bold text-xs sm:text-sm text-blue-950">
-                                  เอกสาร & ชีทประจำบทที่ {index + 1}: {topic.name}
+                                  {tx(`เอกสารและชีทประจำบทที่ ${index + 1}: ${topic.name}`, `Chapter ${index + 1} materials: ${topic.name}`)}
                                 </h4>
                                 <p className="text-[11px] text-slate-500">
                                   {currentUserRole === 'admin'
-                                    ? 'ไฟล์เอกสารที่คุณครูอัปโหลดผูกไว้กับบทนี้'
-                                    : 'เอกสารประกอบการเรียนประจำบท'}
+                                    ? tx('ไฟล์เอกสารที่คุณครูอัปโหลดผูกไว้กับบทนี้', 'Files attached to this chapter by the teacher')
+                                    : tx('เอกสารประกอบการเรียนประจำบท', 'Materials for this chapter')}
                                 </p>
                               </div>
                             </div>
@@ -888,7 +888,7 @@ export const SyllabusManager: React.FC = () => {
                                 className="flex items-center gap-1.5 text-xs font-semibold text-blue-900 bg-white hover:bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl shadow-2xs transition-all cursor-pointer whitespace-nowrap"
                               >
                                 <Plus className="w-3.5 h-3.5 text-amber-500" />
-                                <span>+ แปะลิงก์ชีท Google Drive</span>
+                                <span>{tx('เพิ่มลิงก์ชีท Google Drive', 'Add Google Drive sheet')}</span>
                               </button>
                             )}
                           </div>
@@ -896,7 +896,7 @@ export const SyllabusManager: React.FC = () => {
                           {topicMaterials.length === 0 ? (
                             currentUserRole === 'admin' ? (
                               <div className="p-3 bg-white/90 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500 text-center">
-                                ยังไม่มีลิงก์เอกสาร Google Drive ที่ผูกไว้กับบทนี้ (กด "+ แปะลิงก์ชีท Google Drive" ด้านบน หรือแนบลิงก์ในแต่ละหัวข้อย่อยได้)
+                                {tx('ยังไม่มีลิงก์ Google Drive สำหรับบทนี้ เพิ่มลิงก์ได้จากปุ่มด้านบนหรือในหัวข้อย่อย', 'No Google Drive link is attached to this chapter. Add one above or attach it to a subtopic.')}
                               </div>
                             ) : null
                           ) : (
@@ -934,7 +934,7 @@ export const SyllabusManager: React.FC = () => {
                                         className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
                                       >
                                         <ExternalLink className="w-3 h-3 text-emerald-200" />
-                                        <span>เปิดชีท Drive</span>
+                                        <span>{tx('เปิดชีท Drive', 'Open Drive sheet')}</span>
                                       </a>
                                     )}
                                     {mat.fileData && !mat.driveUrl && (
@@ -952,7 +952,7 @@ export const SyllabusManager: React.FC = () => {
                                       <button
                                         onClick={() => handleDeleteMaterial(mat)}
                                         className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                                        title="ลบเอกสารนี้ออกจากบทเรียน"
+                                        title={tx('ลบเอกสารนี้ออกจากบทเรียน', 'Remove this material from the chapter')}
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -969,9 +969,9 @@ export const SyllabusManager: React.FC = () => {
                     <div className="space-y-2 pt-1">
                       <div className="flex items-center justify-between text-xs text-slate-500 py-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-800">หัวข้อย่อยประจำบทเรียน:</span>
+                          <span className="font-bold text-slate-800">{tx('หัวข้อย่อยประจำบทเรียน:', 'Chapter subtopics:')}</span>
                           <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">
-                            {topic.subtopics.length} ข้อย่อย
+                            {tx(`${topic.subtopics.length} ข้อย่อย`, `${topic.subtopics.length} subtopics`)}
                           </span>
                         </div>
                         {currentUserRole === 'admin' && (
@@ -986,7 +986,7 @@ export const SyllabusManager: React.FC = () => {
                             className="text-blue-900 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition-all"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            <span>+ เพิ่มหัวข้อย่อย</span>
+                            <span>{tx('เพิ่มหัวข้อย่อย', 'Add subtopic')}</span>
                           </button>
                         )}
                       </div>
@@ -994,7 +994,7 @@ export const SyllabusManager: React.FC = () => {
                       <div className="space-y-2">
                         {topic.subtopics.length === 0 ? (
                           <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                            ยังไม่มีหัวข้อย่อยในบทนี้ คุณครูกดปุ่ม "+ เพิ่มหัวข้อย่อย" หรือพิมพ์เพิ่มด่วนด้านล่างได้เลย
+                            {tx('ยังไม่มีหัวข้อย่อยในบทนี้ ใช้ปุ่มเพิ่มหัวข้อย่อยหรือพิมพ์เพิ่มด่วนด้านล่างได้เลย', 'No subtopics yet. Use “Add subtopic” or enter one below.')}
                           </div>
                         ) : (
                           getOrganizedSubtopics(topic, index).map(({ sub, level, numbering, hasChildren, childCount, parentChain }) => {
@@ -1194,7 +1194,7 @@ export const SyllabusManager: React.FC = () => {
                                       title="เพิ่มข้อย่อยขั้นที่ 2 ภายใต้หัวข้อนี้"
                                     >
                                       <CornerDownRight className="w-3 h-3 text-amber-600" />
-                                      <span>+ ขั้น 2</span>
+                                      <span>ขั้น 2</span>
                                     </button>
                                   )}
 
@@ -1211,7 +1211,7 @@ export const SyllabusManager: React.FC = () => {
                                       title="เพิ่มประเด็นย่อยขั้นที่ 3 ภายใต้ข้อย่อยนี้"
                                     >
                                       <CornerDownRight className="w-3 h-3 text-purple-600" />
-                                      <span>+ ขั้น 3</span>
+                                      <span>ขั้น 3</span>
                                     </button>
                                   )}
 
@@ -1243,7 +1243,7 @@ export const SyllabusManager: React.FC = () => {
                                       title="แปะลิงก์เฉลยลายมือสำหรับหัวข้อนี้"
                                     >
                                       <PenTool className="w-3 h-3 text-amber-700" strokeWidth={1.5} />
-                                      <span>+ {tx('แปะเฉลย', 'Add solution')}</span>
+                                      <span>{tx('แปะเฉลย', 'Add solution')}</span>
                                     </button>
                                   ) : null}
 
@@ -1275,7 +1275,7 @@ export const SyllabusManager: React.FC = () => {
                                       title="แปะลิงก์ Google Drive ชีทเรียน"
                                     >
                                       <FolderOpen className="w-3 h-3 text-emerald-700" strokeWidth={1.5} />
-                                      <span>+ {tx('แปะ Drive', 'Add Drive')}</span>
+                                      <span>{tx('แปะ Drive', 'Add Drive')}</span>
                                     </button>
                                   ) : null}
 
@@ -1370,7 +1370,7 @@ export const SyllabusManager: React.FC = () => {
                             onClick={() => handleQuickAddSubtopic(topic.id)}
                             className="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shadow-2xs"
                           >
-                            + เพิ่มด่วน
+                            {tx('เพิ่มด่วน', 'Add quickly')}
                           </button>
                           <button
                             type="button"
@@ -1406,9 +1406,9 @@ export const SyllabusManager: React.FC = () => {
                   <FolderOpen className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">แปะลิงก์ชีท Google Drive ให้บทเรียนนี้</h3>
+                  <h3 className="font-bold text-slate-900 text-base">{tx('เพิ่มลิงก์ชีท Google Drive ให้บทเรียนนี้', 'Add a Google Drive sheet to this chapter')}</h3>
                   <p className="text-xs text-slate-500">
-                    ผูกลิงก์เอกสารเข้ากับ: <span className="font-semibold text-slate-700">{attachingTopic.name}</span> ({activeSubject.name})
+                    {tx('ผูกลิงก์เอกสารเข้ากับ:', 'Attach this material to:')} <span className="font-semibold text-slate-700">{attachingTopic.name}</span> ({activeSubject.name})
                   </p>
                 </div>
               </div>
@@ -1423,12 +1423,12 @@ export const SyllabusManager: React.FC = () => {
             <form onSubmit={handleAttachSubmit} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ชื่อเอกสาร / ชีทเรียน *
+                  {tx('ชื่อเอกสาร / ชีทเรียน *', 'Material or worksheet name *')}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="เช่น ชีทสรุปสูตรเคมี ม.4 เทอม 1"
+                  placeholder={tx('เช่น ชีทสรุปสูตรเคมี ม.4 เทอม 1', 'e.g. Chemistry formula sheet, Grade 10, Term 1')}
                   value={attachTitle}
                   onChange={(e) => setAttachTitle(e.target.value)}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-amber-400"
@@ -1436,27 +1436,27 @@ export const SyllabusManager: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">หมวดหมู่เอกสาร</label>
+                <label className="block font-semibold text-slate-700 mb-1">{tx('หมวดหมู่เอกสาร', 'Material category')}</label>
                 <select
                   value={attachCategory}
                   onChange={(e) => setAttachCategory(e.target.value as CourseMaterial['category'])}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-amber-400"
                 >
-                  <option value="ชีทสรุปสูตร">ชีทสรุปสูตร</option>
-                  <option value="ใบงานแบบฝึกหัด">ใบงานแบบฝึกหัด</option>
-                  <option value="ข้อสอบเก่า">ข้อสอบเก่า</option>
-                  <option value="เฉลยละเอียด">เฉลยละเอียด</option>
+                  <option value="ชีทสรุปสูตร">{tx('ชีทสรุปสูตร', 'Formula sheet')}</option>
+                  <option value="ใบงานแบบฝึกหัด">{tx('ใบงานแบบฝึกหัด', 'Worksheet')}</option>
+                  <option value="ข้อสอบเก่า">{tx('ข้อสอบเก่า', 'Past exam')}</option>
+                  <option value="เฉลยละเอียด">{tx('เฉลยละเอียด', 'Detailed solutions')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ลิงก์ Google Drive (URL) *
+                  {tx('ลิงก์ Google Drive (URL) *', 'Google Drive link (URL) *')}
                 </label>
                 <input
                   type="url"
                   required
-                  placeholder="https://drive.google.com/file/d/... หรือ https://docs.google.com/..."
+                  placeholder={tx('https://drive.google.com/file/d/... หรือ https://docs.google.com/...', 'https://drive.google.com/file/d/... or https://docs.google.com/...')}
                   value={attachDriveUrl}
                   onChange={(e) => setAttachDriveUrl(e.target.value)}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-mono focus:outline-none focus:border-emerald-500"
@@ -1464,16 +1464,16 @@ export const SyllabusManager: React.FC = () => {
                 <div className="mt-2 p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-amber-900 text-[11px] flex items-start gap-2">
                   <span className="text-sm shrink-0">💡</span>
                   <div>
-                    <span className="font-bold">คำแนะนำ:</span> วางลิงก์ไฟล์หรือโฟลเดอร์ Google Drive ของชีทเรียน (ตั้งค่าสิทธิ์แชร์เป็น "ทุกคนที่มีลิงก์มีสิทธิ์ดู") เพื่อให้นักเรียนกดเปิดดูได้ทันที และไม่เปลืองพื้นที่จัดเก็บฐานข้อมูล
+                    <span className="font-bold">{tx('คำแนะนำ:', 'Tip:')}</span> {tx('วางลิงก์ไฟล์หรือโฟลเดอร์ Google Drive ของชีทเรียน (ตั้งค่าสิทธิ์แชร์เป็น "ทุกคนที่มีลิงก์มีสิทธิ์ดู") เพื่อให้นักเรียนกดเปิดดูได้ทันที และไม่เปลืองพื้นที่จัดเก็บฐานข้อมูล', 'Use a Google Drive file or folder link for the worksheet. Set sharing to “Anyone with the link can view” so students can open it without storing the file in the database.')}
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">คำอธิบายเอกสาร (เพิ่มเติม)</label>
+                <label className="block font-semibold text-slate-700 mb-1">{tx('คำอธิบายเอกสาร (เพิ่มเติม)', 'Material description (optional)')}</label>
                 <textarea
                   rows={2}
-                  placeholder="ระบุจุดเน้น หรือสิ่งที่นักเรียนจะได้รับจากชีทชุดนี้"
+                  placeholder={tx('ระบุจุดเน้น หรือสิ่งที่นักเรียนจะได้รับจากชีทชุดนี้', 'Describe the focus or what students will learn from this material')}
                   value={attachDesc}
                   onChange={(e) => setAttachDesc(e.target.value)}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-amber-400"
@@ -1486,14 +1486,14 @@ export const SyllabusManager: React.FC = () => {
                   onClick={() => setIsAttachModalOpen(false)}
                   className="px-4 py-2 text-slate-600 hover:text-slate-900 rounded-xl cursor-pointer"
                 >
-                  ยกเลิก
+                  {tx('ยกเลิก', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4 text-amber-300" />
-                  <span>บันทึกลิงก์ Google Drive</span>
+                  <span>{tx('บันทึกลิงก์ Google Drive', 'Save Google Drive link')}</span>
                 </button>
               </div>
             </form>
@@ -1508,7 +1508,7 @@ export const SyllabusManager: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-5 h-5 text-blue-900" />
-                <h3 className="font-bold text-slate-900 text-base">แก้ไขชื่อบทเรียน (Topic)</h3>
+                <h3 className="font-bold text-slate-900 text-base">{tx('แก้ไขชื่อบทเรียน', 'Edit chapter name')}</h3>
               </div>
               <button
                 onClick={() => setEditingTopic(null)}
@@ -1521,7 +1521,7 @@ export const SyllabusManager: React.FC = () => {
             <form onSubmit={handleEditTopicSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ชื่อบทเรียน (ภาษาไทย) *
+                  {tx('ชื่อบทเรียน (ภาษาไทย) *', 'Chapter name (Thai) *')}
                 </label>
                 <input
                   type="text"
@@ -1534,7 +1534,7 @@ export const SyllabusManager: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ชื่อภาษาอังกฤษ (Optional)
+                  {tx('ชื่อภาษาอังกฤษ (ไม่บังคับ)', 'English name (optional)')}
                 </label>
                 <input
                   type="text"
@@ -1556,7 +1556,7 @@ export const SyllabusManager: React.FC = () => {
                   type="submit"
                   className="px-5 py-2 font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs cursor-pointer"
                 >
-                  บันทึกการแก้ไข
+                  {tx('บันทึกการแก้ไข', 'Save changes')}
                 </button>
               </div>
             </form>
@@ -1571,7 +1571,7 @@ export const SyllabusManager: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-5 h-5 text-blue-900" />
-                <h3 className="font-bold text-slate-900 text-base">แก้ไขหัวข้อย่อย (3 ระดับขั้น)</h3>
+                <h3 className="font-bold text-slate-900 text-base">{tx('แก้ไขหัวข้อย่อย (3 ระดับขั้น)', 'Edit subtopic (3 levels)')}</h3>
               </div>
               <button
                 onClick={() => setEditingSub(null)}
@@ -1585,7 +1585,7 @@ export const SyllabusManager: React.FC = () => {
               {/* Level Selector */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ระดับขั้นของหัวข้อ (Hierarchy Level)
+                  {tx('ระดับขั้นของหัวข้อ', 'Topic level')}
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   <button
@@ -1600,7 +1600,7 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    ขั้นที่ 1 (หลัก)
+                    {tx('ขั้นที่ 1 (หลัก)', 'Level 1 (main)')}
                   </button>
                   <button
                     type="button"
@@ -1620,7 +1620,7 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    ขั้นที่ 2 (ย่อย)
+                    {tx('ขั้นที่ 2 (ย่อย)', 'Level 2 (subtopic)')}
                   </button>
                   <button
                     type="button"
@@ -1640,7 +1640,7 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    ขั้นที่ 3 (ย่อยลึก)
+                    {tx('ขั้นที่ 3 (ย่อยลึก)', 'Level 3 (detail)')}
                   </button>
                   <button
                     type="button"
@@ -1660,7 +1660,7 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    ขั้นที่ 4 (เทคนิค/ข้อสอบ)
+                    {tx('ขั้นที่ 4 (เทคนิค/ข้อสอบ)', 'Level 4 (exam technique)')}
                   </button>
                 </div>
               </div>
@@ -1669,18 +1669,17 @@ export const SyllabusManager: React.FC = () => {
               {editSubLevel > 1 && (
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    {editSubLevel === 2
-                      ? 'เลือกหัวข้อแม่ (ขั้นที่ 1)'
-                      : editSubLevel === 3
-                      ? 'เลือกหัวข้อแม่ (ขั้นที่ 2 หรือ 1)'
-                      : 'เลือกหัวข้อแม่ (ขั้นที่ 3 หรือ 2)'}
+                    {tx(
+                      editSubLevel === 2 ? 'เลือกหัวข้อแม่ (ขั้นที่ 1)' : editSubLevel === 3 ? 'เลือกหัวข้อแม่ (ขั้นที่ 2 หรือ 1)' : 'เลือกหัวข้อแม่ (ขั้นที่ 3 หรือ 2)',
+                      editSubLevel === 2 ? 'Select parent topic (Level 1)' : editSubLevel === 3 ? 'Select parent topic (Level 2 or 1)' : 'Select parent topic (Level 3 or 2)'
+                    )}
                   </label>
                   <select
                     value={editSubParentId}
                     onChange={(e) => setEditSubParentId(e.target.value)}
                     className="w-full bg-[#FFFDF7] border border-amber-300 rounded-xl px-3 py-2 text-slate-800"
                   >
-                    <option value="">-- เลือกหัวข้อแม่ --</option>
+                    <option value="">{tx('-- เลือกหัวข้อแม่ --', '-- Select a parent topic --')}</option>
                     {(activeSubject.topics.find((t) => t.id === editingSub.topicId)?.subtopics || [])
                       .filter((s) => s.id !== editingSub.sub.id)
                       .map((pSub) => (
@@ -1694,7 +1693,7 @@ export const SyllabusManager: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ชื่อหัวข้อย่อย *
+                  {tx('ชื่อหัวข้อย่อย *', 'Subtopic name *')}
                 </label>
                 <input
                   type="text"
@@ -1707,21 +1706,21 @@ export const SyllabusManager: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ระดับความยาก
+                  {tx('ระดับความยาก', 'Difficulty')}
                 </label>
                 <select
                   value={editSubDifficulty}
                   onChange={(e) => setEditSubDifficulty(e.target.value as Subtopic['difficulty'])}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                 >
-                  <option value="basic">พื้นฐาน</option>
-                  <option value="intermediate">ปานกลาง</option>
-                  <option value="advanced">ประยุกต์เข้มข้น</option>
+                  <option value="basic">{tx('พื้นฐาน', 'Basic')}</option>
+                  <option value="intermediate">{tx('ปานกลาง', 'Intermediate')}</option>
+                  <option value="advanced">{tx('ประยุกต์เข้มข้น', 'Advanced')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">คำอธิบายย่อ</label>
+                <label className="block font-semibold text-slate-700 mb-1">{tx('คำอธิบายย่อ', 'Short description')}</label>
                 <textarea
                   rows={2}
                   value={editSubDesc}
@@ -1732,7 +1731,7 @@ export const SyllabusManager: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  📂 ลิงก์ Google Drive ชีทเรียน (Optional)
+                  {tx('📂 ลิงก์ Google Drive ชีทเรียน (ไม่บังคับ)', '📂 Google Drive worksheet link (optional)')}
                 </label>
                 <input
                   type="url"
@@ -1745,11 +1744,11 @@ export const SyllabusManager: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ✍️ ลิงก์เฉลยจากการเขียนลายมือครู Max (Optional)
+                  {tx('✍️ ลิงก์เฉลยลายมือครู Max (ไม่บังคับ)', '✍️ Coach Max handwritten solution (optional)')}
                 </label>
                 <input
                   type="url"
-                  placeholder="https://drive.google.com/... (ไฟล์เฉลยลายมือ)"
+                  placeholder={tx('https://drive.google.com/... (ไฟล์เฉลยลายมือ)', 'https://drive.google.com/... (handwritten solution)')}
                   value={editSubHandwrittenSolutionUrl}
                   onChange={(e) => setEditSubHandwrittenSolutionUrl(e.target.value)}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
@@ -1786,9 +1785,9 @@ export const SyllabusManager: React.FC = () => {
                   <Plus className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">เพิ่มหัวข้อย่อย (3 ระดับขั้น)</h3>
+                  <h3 className="font-bold text-slate-900 text-base">{tx('เพิ่มหัวข้อย่อย (3 ระดับขั้น)', 'Add subtopic (3 levels)')}</h3>
                   <p className="text-xs text-slate-500">
-                    ในบท: {activeSubject.topics.find((t) => t.id === activeTopicForSub)?.name}
+                    {tx('ในบท:', 'Chapter:')} {activeSubject.topics.find((t) => t.id === activeTopicForSub)?.name}
                   </p>
                 </div>
               </div>
@@ -1813,7 +1812,7 @@ export const SyllabusManager: React.FC = () => {
               {/* Level Selector */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1.5">
-                  เลือกระดับขั้นของหัวข้อย่อย (Hierarchy Level) *
+                  {tx('เลือกระดับขั้นของหัวข้อย่อย *', 'Choose subtopic level *')}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -1828,8 +1827,8 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    <div className="text-xs">ขั้นที่ 1</div>
-                    <div className="text-[10px] opacity-80">หัวข้อย่อยหลัก</div>
+                    <div className="text-xs">{tx('ขั้นที่ 1', 'Level 1')}</div>
+                    <div className="text-[10px] opacity-80">{tx('หัวข้อย่อยหลัก', 'Main subtopic')}</div>
                   </button>
 
                   <button
@@ -1850,8 +1849,8 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    <div className="text-xs">ขั้นที่ 2</div>
-                    <div className="text-[10px] opacity-80">ข้อย่อย (ใต้ขั้น 1)</div>
+                    <div className="text-xs">{tx('ขั้นที่ 2', 'Level 2')}</div>
+                    <div className="text-[10px] opacity-80">{tx('ข้อย่อย (ใต้ขั้น 1)', 'Under Level 1')}</div>
                   </button>
 
                   <button
@@ -1874,8 +1873,8 @@ export const SyllabusManager: React.FC = () => {
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    <div className="text-xs">ขั้นที่ 3</div>
-                    <div className="text-[10px] opacity-80">ประเด็นย่อย (ใต้ขั้น 2)</div>
+                    <div className="text-xs">{tx('ขั้นที่ 3', 'Level 3')}</div>
+                    <div className="text-[10px] opacity-80">{tx('ประเด็นย่อย (ใต้ขั้น 2)', 'Under Level 2')}</div>
                   </button>
                 </div>
               </div>
@@ -1885,8 +1884,8 @@ export const SyllabusManager: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
                     {subModalLevel === 2
-                      ? 'เลือกหัวข้อหลักที่เป็นแม่ (Parent ขั้นที่ 1) *'
-                      : 'เลือกข้อย่อยที่เป็นแม่ (Parent ขั้นที่ 2 หรือ 1) *'}
+                      ? tx('เลือกหัวข้อหลักที่เป็นแม่ (ขั้นที่ 1) *', 'Select main parent topic (Level 1) *')
+                      : tx('เลือกข้อย่อยที่เป็นแม่ (ขั้นที่ 2 หรือ 1) *', 'Select parent subtopic (Level 2 or 1) *')}
                   </label>
                   <select
                     required
@@ -1894,7 +1893,7 @@ export const SyllabusManager: React.FC = () => {
                     onChange={(e) => setSubModalParentId(e.target.value)}
                     className="w-full bg-[#FFFDF7] border border-amber-300 rounded-xl px-3 py-2 text-slate-800 text-xs"
                   >
-                    <option value="">-- กรุณาเลือกหัวข้อแม่ --</option>
+                    <option value="">{tx('-- กรุณาเลือกหัวข้อแม่ --', '-- Select a parent topic --')}</option>
                     {(activeSubject.topics.find((t) => t.id === activeTopicForSub)?.subtopics || [])
                       .filter((s) => (subModalLevel === 2 ? (!s.parentId || s.level === 1) : true))
                       .map((pSub) => (
@@ -1909,19 +1908,24 @@ export const SyllabusManager: React.FC = () => {
               {/* Subtopic Name */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  ชื่อหัวข้อย่อย *
+                  {tx('ชื่อหัวข้อย่อย *', 'Subtopic name *')}
                 </label>
                 <input
                   type="text"
                   required
                   autoFocus
-                  placeholder={
+                  placeholder={tx(
                     subModalLevel === 1
                       ? 'เช่น ประพจน์และค่าความจริง'
                       : subModalLevel === 2
                       ? 'เช่น การสร้างตารางค่าความจริง'
-                      : 'เช่น กรณีมี 2 ตัวแปร (4 กรณี)'
-                  }
+                      : 'เช่น กรณีมี 2 ตัวแปร (4 กรณี)',
+                    subModalLevel === 1
+                      ? 'e.g. Propositions and truth values'
+                      : subModalLevel === 2
+                      ? 'e.g. Constructing a truth table'
+                      : 'e.g. Two variables (4 cases)'
+                  )}
                   value={newSubName}
                   onChange={(e) => setNewSubName(e.target.value)}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 text-xs focus:outline-hidden focus:border-blue-500"
@@ -1930,24 +1934,24 @@ export const SyllabusManager: React.FC = () => {
 
               {/* Difficulty */}
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">ระดับความยาก</label>
+                <label className="block font-semibold text-slate-700 mb-1">{tx('ระดับความยาก', 'Difficulty')}</label>
                 <select
                   value={newSubDifficulty}
                   onChange={(e) => setNewSubDifficulty(e.target.value as Subtopic['difficulty'])}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 text-xs"
                 >
-                  <option value="basic">พื้นฐาน</option>
-                  <option value="intermediate">ปานกลาง</option>
-                  <option value="advanced">ประยุกต์เข้มข้น</option>
+                  <option value="basic">{tx('พื้นฐาน', 'Basic')}</option>
+                  <option value="intermediate">{tx('ปานกลาง', 'Intermediate')}</option>
+                  <option value="advanced">{tx('ประยุกต์เข้มข้น', 'Advanced')}</option>
                 </select>
               </div>
 
               {/* Description */}
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">คำอธิบายรายละเอียด (Optional)</label>
+                <label className="block font-semibold text-slate-700 mb-1">{tx('คำอธิบายรายละเอียด (ไม่บังคับ)', 'Description (optional)')}</label>
                 <input
                   type="text"
-                  placeholder="เช่น สรุปสูตรและข้อควรระวังในโจทย์ข้อสอบ"
+                  placeholder={tx('เช่น สรุปสูตรและข้อควรระวังในโจทย์ข้อสอบ', 'e.g. Formula summary and common exam pitfalls')}
                   value={newSubDesc}
                   onChange={(e) => setNewSubDesc(e.target.value)}
                   className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 text-xs"
@@ -1958,7 +1962,7 @@ export const SyllabusManager: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    📂 ลิงก์ Google Drive ชีทเรียน (Optional)
+                    {tx('📂 ลิงก์ Google Drive ชีทเรียน (ไม่บังคับ)', '📂 Google Drive worksheet link (optional)')}
                   </label>
                   <input
                     type="url"
@@ -1970,11 +1974,11 @@ export const SyllabusManager: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    ✍️ ลิงก์เฉลยลายมือครู Max (Optional)
+                    {tx('✍️ ลิงก์เฉลยลายมือครู Max (ไม่บังคับ)', '✍️ Coach Max handwritten solution (optional)')}
                   </label>
                   <input
                     type="url"
-                    placeholder="https://drive.google.com/... (เฉลยลายมือ)"
+                    placeholder={tx('https://drive.google.com/... (เฉลยลายมือ)', 'https://drive.google.com/... (handwritten solution)')}
                     value={newSubHandwrittenSolutionUrl}
                     onChange={(e) => setNewSubHandwrittenSolutionUrl(e.target.value)}
                     className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl px-3 py-2 text-slate-800 text-xs"
@@ -1988,14 +1992,14 @@ export const SyllabusManager: React.FC = () => {
                   onClick={() => setActiveTopicForSub(null)}
                   className="px-4 py-2 text-slate-600 hover:text-slate-900 rounded-xl cursor-pointer"
                 >
-                  ยกเลิก
+                  {tx('ยกเลิก', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>บันทึกหัวข้อย่อย</span>
+                  <span>{tx('บันทึกหัวข้อย่อย', 'Save subtopic')}</span>
                 </button>
               </div>
             </form>
@@ -2012,7 +2016,7 @@ export const SyllabusManager: React.FC = () => {
                 <span className="text-xl">✍️</span>
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm">
-                    แปะลิงก์เฉลยลายมือ & ไฟล์เรียน Google Drive
+                    {tx('เพิ่มลิงก์เฉลยลายมือและไฟล์เรียน Google Drive', 'Add handwritten solution and Google Drive worksheet links')}
                   </h3>
                   <p className="text-[11px] text-slate-500 truncate max-w-[280px]">
                     หัวข้อ: {quickLinkSub.sub.name}
@@ -2032,7 +2036,7 @@ export const SyllabusManager: React.FC = () => {
               <div>
                 <label className="block font-bold text-slate-800 mb-1 flex items-center gap-1.5">
                   <span className="text-amber-600 font-bold">✍️</span>
-                  <span>ลิงก์เฉลยจากการเขียนลายมือครู Max:</span>
+                  <span>{tx('ลิงก์เฉลยลายมือครู Max:', 'Coach Max handwritten solution link:')}</span>
                 </label>
                 <input
                   type="url"
@@ -2054,7 +2058,7 @@ export const SyllabusManager: React.FC = () => {
               <div>
                 <label className="block font-bold text-slate-800 mb-1 flex items-center gap-1.5">
                   <span className="text-emerald-600 font-bold">📂</span>
-                  <span>ลิงก์ Google Drive ชีทเรียนประจำหัวข้อ:</span>
+                  <span>{tx('ลิงก์ Google Drive ชีทเรียนประจำหัวข้อ:', 'Google Drive worksheet link:')}</span>
                 </label>
                 <input
                   type="url"
@@ -2076,13 +2080,13 @@ export const SyllabusManager: React.FC = () => {
                   onClick={() => setQuickLinkSub(null)}
                   className="px-4 py-2 text-slate-600 hover:text-slate-900 rounded-xl cursor-pointer"
                 >
-                  ยกเลิก
+                  {tx('ยกเลิก', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs cursor-pointer"
                 >
-                  บันทึกลิงก์
+                  {tx('บันทึกลิงก์', 'Save links')}
                 </button>
               </div>
             </form>

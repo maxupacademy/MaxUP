@@ -27,6 +27,12 @@ import {
 } from 'lucide-react';
 import { PromptPayPaymentModal } from '../payment/PromptPayPaymentModal';
 import { MathText } from '../ui/MathText';
+import { formatDisplayDate, getTodayBangkokISO } from '../../utils/dateThai';
+
+const getCurrentBangkokMonth = () => {
+  const [year, month] = getTodayBangkokISO().split('-').map(Number);
+  return new Date(year, month - 1, 1, 12);
+};
 
 interface SchedulePlannerViewProps {
   onOpenSessionModal?: (options?: {
@@ -54,7 +60,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
     lessons,
   } = useApp();
 
-  const { tx } = useLanguage();
+  const { lang, tx } = useLanguage();
 
   const courses = currentUserRole === 'admin'
     ? allCourses
@@ -69,7 +75,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
 
   // View Mode: Calendar Month Grid vs Card Timeline
   const [viewMode, setViewMode] = useState<'calendar' | 'cards'>('calendar');
-  const [calendarDate, setCalendarDate] = useState<Date>(new Date());
+  const [calendarDate, setCalendarDate] = useState<Date>(getCurrentBangkokMonth);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
 
   // Payment Modal State
@@ -207,10 +213,6 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
     onOpenSessionModal?.();
   };
 
-  const handleOpenAddForDate = (dateStr: string) => {
-    onOpenSessionModal?.({ date: dateStr });
-  };
-
   const handleOpenEdit = (plan: StudySchedulePlan) => {
     onOpenSessionModal?.({ editPlan: plan });
   };
@@ -246,7 +248,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
           ผู้สอน: อาจารย์แม็ก (ครูพี่แม็ก) · สถาบันกวดวิชา MaxUp
         </p>
         <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
-          ข้อมูล ณ วันที่ {new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}
+          {tx('ข้อมูล ณ วันที่', 'Updated')} {formatDisplayDate(getTodayBangkokISO(), lang)}
         </p>
       </div>
 
@@ -581,7 +583,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                 </button>
 
                 <button
-                  onClick={() => setCalendarDate(new Date())}
+                  onClick={() => setCalendarDate(getCurrentBangkokMonth())}
                   className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer ml-1"
                 >
                   วันนี้
@@ -597,15 +599,6 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
                   <span>สอนแล้ว</span>
                 </span>
-                {currentUserRole === 'admin' && (
-                  <button
-                    onClick={handleOpenAdd}
-                    className="ml-3 px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs font-semibold shadow-2xs cursor-pointer flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ เพิ่มคาบเรียน</span>
-                  </button>
-                )}
               </div>
             </div>
 
@@ -629,7 +622,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
                 const daysInPrevMonth = new Date(year, month, 0).getDate();
 
-                const todayStr = new Date().toISOString().split('T')[0];
+                const todayStr = getTodayBangkokISO();
 
                 const cells = [];
 
@@ -679,19 +672,6 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                           {day}
                         </span>
 
-                        {currentUserRole === 'admin' && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenAddForDate(dateStr);
-                            }}
-                            className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-blue-900 hover:bg-blue-50 rounded transition-all cursor-pointer text-[10px] flex items-center gap-0.5"
-                            title={`เพิ่มคาบเรียนวันที่ ${day}`}
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        )}
                       </div>
 
                       {/* Day Lesson Slots Chips */}
@@ -772,7 +752,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
             const activeInspectDate =
               selectedCalendarDate ||
               visiblePlans.find((p) => p.status === 'upcoming')?.date ||
-              new Date().toISOString().split('T')[0];
+              getTodayBangkokISO();
 
             const inspectPlans = visiblePlans.filter((p) => p.date === activeInspectDate);
 
@@ -784,48 +764,25 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                       <CalendarDays className="w-4 h-4" />
                     </span>
                     <div>
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                        คาบเรียนประจำวันที่{' '}
-                        {new Date(activeInspectDate).toLocaleDateString('th-TH', {
-                          weekday: 'long',
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric',
-                        })}
-                      </h3>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                    {tx('คาบเรียนประจำวันที่', 'Sessions on')} {formatDisplayDate(activeInspectDate, lang)}
+                  </h3>
                       <p className="text-xs text-slate-500">
                         {inspectPlans.length > 0
-                          ? `พบ ${inspectPlans.length} คาบเรียนที่วางแผนไว้ในวันนี้`
-                          : 'ไม่มีคาบเรียนที่กำหนดไว้ในวันนี้'}
+                          ? tx(`พบ ${inspectPlans.length} คาบเรียนที่วางแผนไว้ในวันนี้`, `${inspectPlans.length} planned sessions on this day`)
+                          : tx('ไม่มีคาบเรียนที่กำหนดไว้ในวันนี้', 'No sessions planned for this day')}
                       </p>
                     </div>
                   </div>
 
-                  {currentUserRole === 'admin' && (
-                    <button
-                      onClick={() => handleOpenAddForDate(activeInspectDate)}
-                      className="px-3.5 py-1.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs font-semibold shadow-2xs cursor-pointer flex items-center gap-1.5 shrink-0 self-start sm:self-center"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-amber-300" />
-                      <span>+ เพิ่มคาบเรียนวันนี้</span>
-                    </button>
-                  )}
                 </div>
 
                 {inspectPlans.length === 0 ? (
                   <div className="text-center py-6 border border-dashed border-slate-200 rounded-xl bg-[#F8FAFC]">
                     <Calendar className="w-6 h-6 text-slate-400 mx-auto mb-1.5" strokeWidth={1.5} />
                     <p className="text-xs text-slate-500">
-                      ไม่มีคาบเรียนในวันที่เลือก สามารถคลิกวันที่อื่นๆ บนปฏิทินเพื่อดูแผนการสอน
+                      {tx('ไม่มีคาบเรียนในวันที่เลือก สามารถคลิกวันที่อื่นบนปฏิทินเพื่อดูแผนการสอน', 'No sessions on this date. Select another date in the calendar to view its plan.')}
                     </p>
-                    {currentUserRole === 'admin' && (
-                      <button
-                        onClick={() => handleOpenAddForDate(activeInspectDate)}
-                        className="mt-3 px-3 py-1.5 text-xs font-semibold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg cursor-pointer"
-                      >
-                        + กำหนดคาบเรียนในวันนี้
-                      </button>
-                    )}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1064,12 +1021,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200/60 flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-blue-700" />
-                        {new Date(plan.date).toLocaleDateString('th-TH', {
-                          weekday: 'short',
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
+                        {formatDisplayDate(plan.date, lang, { weekday: 'short' })}
                       </span>
                       <span className="px-2 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/60 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-amber-700" />

@@ -13,7 +13,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-export const VideoLibraryView: React.FC = () => {
+interface VideoLibraryViewProps {
+  hideCourseSelector?: boolean;
+}
+
+export const VideoLibraryView: React.FC<VideoLibraryViewProps> = ({ hideCourseSelector = false }) => {
   const {
     subjects,
     activeSubjectId,
@@ -121,7 +125,7 @@ export const VideoLibraryView: React.FC = () => {
         </div>
 
         {/* Subject Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-slate-100">
+        {!hideCourseSelector && <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-slate-100">
           <span className="text-xs font-semibold text-slate-500 whitespace-nowrap mr-1">
             เลือกวิชา:
           </span>
@@ -142,7 +146,7 @@ export const VideoLibraryView: React.FC = () => {
               {subj.name}
             </button>
           ))}
-        </div>
+        </div>}
 
         {/* Student watched progress bar */}
         {currentUserRole === 'student' && (
@@ -253,8 +257,8 @@ export const VideoLibraryView: React.FC = () => {
             </h3>
           </div>
 
-          {/* Search within playlist */}
-          <div className="relative">
+          {/* Search is useful only when this course has videos. */}
+          {subjectVideos.length > 0 && <div className="relative">
             <input
               type="text"
               placeholder="ค้นหาชื่อคลิป..."
@@ -263,9 +267,18 @@ export const VideoLibraryView: React.FC = () => {
               className="w-full bg-[#FFFDF7] border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500"
             />
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
+          </div>}
 
           <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+            {subjectVideos.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
+                ยังไม่มีคลิปในคอร์สนี้
+              </div>
+            ) : filteredVideos.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
+                ไม่พบคลิปที่ตรงกับคำค้นหา
+              </div>
+            ) : null}
             {filteredVideos.map((vid, idx) => {
               const isSelected = selectedVideo?.id === vid.id;
               const isWatched = activeStudentVideoProgress.some(

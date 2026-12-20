@@ -29,7 +29,11 @@ import {
   BookOpen,
 } from 'lucide-react';
 
-export const HomeworkSuite: React.FC = () => {
+interface HomeworkSuiteProps {
+  hideCourseSelector?: boolean;
+}
+
+export const HomeworkSuite: React.FC<HomeworkSuiteProps> = ({ hideCourseSelector = false }) => {
   const {
     currentUserRole,
     currentUser,
@@ -267,11 +271,31 @@ export const HomeworkSuite: React.FC = () => {
 
   // Collect all submissions for admin
   const allSubmissions: { hw: Homework; sub: HomeworkSubmission }[] = [];
-  homeworks.forEach((hw) => {
+  courseHomeworks.forEach((hw) => {
     (hw.submissions || []).forEach((sub) => {
       allSubmissions.push({ hw, sub });
     });
   });
+
+  const getHomeworkBucket = (hw: Homework): 'submitted' | 'pending' | 'graded' => {
+    const submissions = hw.submissions || [];
+    if (hw.status === 'submitted' || submissions.some((submission) => submission.status === 'submitted')) {
+      return 'submitted';
+    }
+    if (hw.status === 'graded' || (submissions.length > 0 && submissions.every((submission) => submission.status === 'graded'))) {
+      return 'graded';
+    }
+    return 'pending';
+  };
+  const homeworkCounts = {
+    all: courseHomeworks.length,
+    submitted: courseHomeworks.filter((hw) => getHomeworkBucket(hw) === 'submitted').length,
+    pending: courseHomeworks.filter((hw) => getHomeworkBucket(hw) === 'pending').length,
+    graded: courseHomeworks.filter((hw) => getHomeworkBucket(hw) === 'graded').length,
+  };
+  const visibleSubmissions = allSubmissions.filter(({ hw }) =>
+    adminGradingFilter === 'all' || getHomeworkBucket(hw) === adminGradingFilter
+  );
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -308,14 +332,14 @@ export const HomeworkSuite: React.FC = () => {
                 className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-4 h-4 text-amber-300" />
-                <span>+ {tx('สร้างการบ้านใหม่', 'New Assignment')}</span>
+                <span>{tx('สร้างการบ้านใหม่', 'New Assignment')}</span>
               </button>
             )}
           </div>
         </div>
 
         {/* Course Switcher Pills (Filtered for Students) */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100">
+        {!hideCourseSelector && <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100">
           <span className="text-xs font-bold text-slate-500 whitespace-nowrap">{tx('เลือกคอร์ส:', 'Course:')}</span>
           {(() => {
             const visibleCourses = currentUserRole === 'admin'
@@ -338,7 +362,7 @@ export const HomeworkSuite: React.FC = () => {
               </button>
             ));
           })()}
-        </div>
+        </div>}
       </div>
 
       {/* Admin Mode Switcher Tabs */}
@@ -380,25 +404,16 @@ export const HomeworkSuite: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-base font-bold text-[#001B48] flex items-center gap-2">
               <Award className="w-5 h-5 text-[#0B48A1]" />
-              <span>ตรวจการบ้านนักเรียน ({homeworks.length} รายการ)</span>
+              <span>ตรวจการบ้านนักเรียน ({courseHomeworks.length} รายการ)</span>
             </h2>
 
             {/* Filter Tabs */}
             <div className="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar">
               {[
-                { key: 'all', label: `ทั้งหมด (${homeworks.length})` },
-                {
-                  key: 'submitted',
-                  label: `รอตรวจ (Submitted) (${homeworks.filter((h) => h.status === 'submitted' || (h.submissions || []).some((s) => s.status === 'submitted')).length})`,
-                },
-                {
-                  key: 'pending',
-                  label: `ยังไม่ส่ง (${homeworks.filter((h) => h.status === 'pending' && !(h.submissions && h.submissions.length > 0)).length})`,
-                },
-                {
-                  key: 'graded',
-                  label: `ตรวจแล้ว (${homeworks.filter((h) => h.status === 'graded' || (h.submissions || []).some((s) => s.status === 'graded')).length})`,
-                },
+                { key: 'all', label: `ทั้งหมด (${homeworkCounts.all})` },
+                { key: 'submitted', label: `รอตรวจ (${homeworkCounts.submitted})` },
+                { key: 'pending', label: `ยังไม่ส่ง (${homeworkCounts.pending})` },
+                { key: 'graded', label: `ตรวจแล้ว (${homeworkCounts.graded})` },
               ].map((tab) => (
                 <button
                   key={tab.key}
@@ -416,14 +431,9 @@ export const HomeworkSuite: React.FC = () => {
           </div>
 
           {(() => {
-            const filteredAdminHomeworks = homeworks.filter((hw) => {
-              const hasSubmittedSub = (hw.submissions || []).some((s) => s.status === 'submitted');
-              const hasGradedSub = (hw.submissions || []).some((s) => s.status === 'graded');
-              if (adminGradingFilter === 'submitted') return hw.status === 'submitted' || hasSubmittedSub;
-              if (adminGradingFilter === 'pending') return hw.status === 'pending' && !hasSubmittedSub && !hasGradedSub;
-              if (adminGradingFilter === 'graded') return hw.status === 'graded' || hasGradedSub;
-              return true;
-            });
+            const filteredAdminHomeworks = courseHomeworks.filter(
+              (hw) => adminGradingFilter === 'all' || getHomeworkBucket(hw) === adminGradingFilter
+            );
 
             if (filteredAdminHomeworks.length === 0 && allSubmissions.length === 0) {
               return (
@@ -624,13 +634,13 @@ export const HomeworkSuite: React.FC = () => {
           })()}
 
           {/* Legacy Submissions Roster (if any) */}
-          {allSubmissions.length > 0 && (
+          {visibleSubmissions.length > 0 && (
             <div className="space-y-3 pt-4 border-t border-slate-200">
               <h3 className="text-sm font-bold text-[#001B48]">
-                งานที่ส่งผ่านแบบฟอร์มไฟล์/ข้อความ ({allSubmissions.length} รายการ)
+                งานที่ส่งผ่านแบบฟอร์มไฟล์/ข้อความ ({visibleSubmissions.length} รายการ)
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {allSubmissions.map(({ hw, sub }) => (
+                {visibleSubmissions.map(({ hw, sub }) => (
                   <div
                     key={sub.id}
                     className="bg-white border border-amber-900/10 rounded-2xl p-5 shadow-2xs space-y-3.5 hover:shadow-xs transition-all flex flex-col justify-between"

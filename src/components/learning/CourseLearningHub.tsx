@@ -1,4 +1,4 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { PumpkinMascot } from '../brand/PumpkinMascot';
@@ -45,15 +45,30 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
     'syllabus' | 'videos' | 'materials' | 'homework'
   >(initialSubTab);
 
+  const visibleCourses = useMemo(() => currentUserRole === 'admin'
+    ? courses
+    : courses.filter((course) => {
+        const enrolled = currentUser?.enrolledCourseIds || [];
+        return enrolled.includes(course.id) || enrolled.includes(course.code);
+      }), [courses, currentUser?.enrolledCourseIds, currentUserRole]);
+
+  useEffect(() => {
+    setCurrentSubTab(initialSubTab);
+  }, [initialSubTab]);
+
+  useEffect(() => {
+    if (visibleCourses.length > 0 && !visibleCourses.some((course) => course.id === activeCourseId)) {
+      setActiveCourseId(visibleCourses[0].id);
+    }
+  }, [visibleCourses, activeCourseId, setActiveCourseId]);
+
   const [copied, setCopied] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState('');
   const [enrollMsg, setEnrollMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
 
-  const isEnrolled =
-    currentUserRole === 'admin' ||
-    (currentUser?.enrolledCourseIds || []).includes(activeCourseId);
+  const isEnrolled = currentUserRole === 'admin' || visibleCourses.some((course) => course.id === activeCourseId);
 
   const handleQuickEnroll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,7 +107,7 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
     { id: 'homework', label: tx('การบ้าน', 'Homework'), icon: ClipboardList },
   ];
 
-  if (courses.length === 0) {
+  if (courses.length === 0 || !activeCourse) {
     return (
       <div className="bg-white border border-slate-200/80 rounded-2xl p-10 text-center space-y-4 max-w-lg mx-auto shadow-2xs animate-in fade-in">
         <div className="w-14 h-14 rounded-2xl bg-slate-100 text-[#0B48A1] flex items-center justify-center mx-auto">
@@ -174,28 +189,28 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
           </div>
 
           {/* Quick Course Switcher Dropdown */}
-          <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-            <span className="text-xs text-slate-500 font-medium whitespace-nowrap">
-              {tx('คอร์ส:', 'Course:')}
+          {visibleCourses.length > 0 ? (
+            <label className="flex items-center gap-2 self-start md:self-auto shrink-0 text-xs text-slate-600 font-medium">
+              <span className="whitespace-nowrap">{tx('คอร์ส:', 'Course:')}</span>
+              <select
+                value={visibleCourses.some((course) => course.id === activeCourseId) ? activeCourseId : visibleCourses[0].id}
+                onChange={(e) => {
+                  setActiveCourseId(e.target.value);
+                  setEnrollMsg(null);
+                }}
+                aria-label={tx('เลือกคอร์ส', 'Select course')}
+                className="max-w-[min(60vw,280px)] bg-slate-50 border border-slate-200 text-xs font-semibold rounded-xl px-3 py-2 text-slate-800 focus:ring-2 focus:ring-amber-500/40 focus:outline-none cursor-pointer"
+              >
+                {visibleCourses.map((course) => (
+                  <option key={course.id} value={course.id}>{course.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              {tx('ยังไม่มีคอร์สที่ลงทะเบียน', 'No enrolled courses')}
             </span>
-            <select
-              value={activeCourseId}
-              onChange={(e) => {
-                setActiveCourseId(e.target.value);
-                setEnrollMsg(null);
-              }}
-              className="bg-slate-50 border border-slate-200 text-xs font-semibold rounded-xl px-3 py-1.5 text-slate-800 focus:ring-2 focus:ring-amber-500/40 focus:outline-none cursor-pointer"
-            >
-              {(currentUserRole === 'admin'
-                ? courses
-                : courses.filter((c) => (currentUser?.enrolledCourseIds || []).includes(c.id))
-              ).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          )}
         </div>
 
         {/* If student is viewing a course they haven't enrolled in */}
@@ -302,24 +317,31 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
             {tx(
-              `น้องยังไม่ได้ลงทะเบียนในวิชา "${activeCourse.name}" จึงไม่สามารถเข้าดูสารบัญชีทสรุปหรือคลิปการสอนได้ กรุณากรอกรหัสผ่านของคอร์สด้านบนเพื่อเข้าเรียน`,
+              `น้องยังไม่ได้ลงทะเบียนในวิชา "${activeCourse.name}" จึงไม่สามารถเข้าดูสารบัญ ชีทสรุป หรือคลิปการสอนได้`,
               `You must be enrolled in "${activeCourse.name}" to view the syllabus and materials. Please enter the course passcode above.`
             )}
           </p>
+          <button
+            type="button"
+            onClick={() => window.location.assign('/?view=home')}
+            className="mt-3 min-h-11 rounded-xl bg-[#103d7a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B48A1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B48A1]"
+          >
+            {tx('กลับหน้าแรกเพื่อเพิ่มคอร์ส', 'Return home to enroll')}
+          </button>
         </div>
       ) : (
         <Suspense
           fallback={
             <div className="bg-white border border-slate-200/80 rounded-2xl p-10 flex flex-col items-center justify-center gap-3">
               <PumpkinMascot pose="thinking" size="sm" />
-              <span className="text-xs font-medium text-slate-500">กำลังโหลดสารบัญบทเรียน...</span>
+              <span className="text-xs font-medium text-slate-500">{tx('กำลังโหลดข้อมูล...', 'Loading...')}</span>
             </div>
           }
         >
           {currentSubTab === 'syllabus' && <SyllabusManager />}
-          {currentSubTab === 'videos' && <VideoLibraryView />}
+          {currentSubTab === 'videos' && <VideoLibraryView hideCourseSelector />}
           {currentSubTab === 'materials' && <CourseMaterialsView />}
-          {currentSubTab === 'homework' && <HomeworkSuite />}
+          {currentSubTab === 'homework' && <HomeworkSuite hideCourseSelector />}
         </Suspense>
       )}
     </div>

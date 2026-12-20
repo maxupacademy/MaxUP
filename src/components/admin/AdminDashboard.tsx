@@ -60,6 +60,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const { tx } = useLanguage();
 
   const [studentFilter, setStudentFilter] = useState<string>('all');
+  const [showAllCoursesStudents, setShowAllCoursesStudents] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedLessonIds, setExpandedLessonIds] = useState<Record<string, boolean>>({});
 
@@ -93,6 +94,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return matchesStudent && matchesQuery;
   });
 
+  const activeCourseStudents = students.filter((student) =>
+    (student.enrolledCourseIds || []).includes(activeSubject.id) ||
+    (student.enrolledCourseIds || []).includes(activeSubject.code)
+  );
+  const rosterStudents = showAllCoursesStudents ? students : activeCourseStudents;
+
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
       {/* Instructor Header Bar (DESIGN.md Royal Navy + Action Orange) */}
@@ -122,7 +129,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <p className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
                 <span>{tx('วิชาหลัก:', 'Active course:')}</span>
                 <span className="font-semibold text-[#0B48A1]">{activeSubject.name}</span>
-                <span className="text-slate-400 tabular-nums">({students.length} {tx('นักเรียน', 'students')})</span>
+                <span className="text-slate-400 tabular-nums">({activeCourseStudents.length} {tx('นักเรียน', 'students')})</span>
               </p>
             </div>
           </div>
@@ -386,7 +393,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
           <div className="text-2xl sm:text-3xl font-semibold text-[#001B48] font-mono tabular-nums tracking-tight">
-            <NumberTicker value={students.length} />
+            <NumberTicker value={activeCourseStudents.length} />
             <span className="text-xs font-normal text-slate-400 ml-1.5">{tx('คน', 'students')}</span>
           </div>
         </div>
@@ -394,7 +401,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Student Roster - Clickable Cards, Direct Navigation without Duplicate Buttons */}
       <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900">
               {tx('นักเรียนและความคืบหน้า', 'Students & Progress')}
@@ -403,24 +410,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {tx(`หลักสูตร ${activeSubject.name}`, `Course: ${activeSubject.name}`)}
             </p>
           </div>
-          <button
-            onClick={onNavigateToStudents}
-            className="text-xs font-bold text-[#001B48] hover:text-[#0B48A1] flex items-center gap-1 min-h-[44px] px-2 cursor-pointer"
-          >
-            <span>{tx('จัดการทั้งหมด', 'Manage All')}</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={showAllCoursesStudents}
+              onClick={() => setShowAllCoursesStudents((value) => !value)}
+              className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B48A1]"
+            >
+              {showAllCoursesStudents ? tx('แสดงเฉพาะคอร์สนี้', 'Only this course') : tx('แสดงทุกคอร์ส', 'Show all courses')}
+            </button>
+            <button
+              onClick={onNavigateToStudents}
+              className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-bold text-[#001B48] hover:text-[#0B48A1] cursor-pointer"
+            >
+              <span>{tx('จัดการทั้งหมด', 'Manage All')}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
-        {students.length === 0 ? (
+        {rosterStudents.length === 0 ? (
           <div className="text-center py-8 border border-dashed border-slate-200 rounded-xl bg-slate-50/50 text-xs text-slate-500">
-            {tx('ยังไม่มีรายชื่อนักเรียนในระบบ', 'No students enrolled yet')}
+            {showAllCoursesStudents
+              ? tx('ยังไม่มีรายชื่อนักเรียนในระบบ', 'No students enrolled yet')
+              : tx('ยังไม่มีนักเรียนในคอร์สนี้', 'No students enrolled in this course')}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {students.map((st) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+            {rosterStudents.map((st) => {
               const studentEnrolledCourses = courses.filter((c) =>
-                (st.enrolledCourseIds || []).includes(c.id) || (st.enrolledCourseIds || []).includes(c.code)
+                ((st.enrolledCourseIds || []).includes(c.id) || (st.enrolledCourseIds || []).includes(c.code)) &&
+                (showAllCoursesStudents || c.id === activeSubject.id || c.code === activeSubject.code)
               );
               const stTotalSubtopics = studentEnrolledCourses.reduce(
                 (acc, c) => acc + (c.topics || []).reduce((tAcc, t) => tAcc + (t.subtopics?.length || 0), 0),
@@ -547,7 +567,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {tx('ไม่พบบันทึกการสอน', 'No lesson logs found')}
             </p>
             <p className="text-[11px] text-slate-400 mt-1">
-              {tx('กด "+ บันทึกการสอนใหม่" เพื่อเริ่มบันทึกคาบเรียน', 'Click "+ New Lesson Log" to record a session')}
+              {tx('กดปุ่มบันทึกการสอนใหม่เพื่อเริ่มบันทึกคาบเรียน', 'Select “New Lesson Log” to record a session')}
             </p>
           </div>
         ) : (

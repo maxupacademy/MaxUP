@@ -47,14 +47,20 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [newUsername, setNewUsername] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('');
   const [selectedCourseId, setSelectedCourseId] = useState<string>(
-    activeCourseId || courses[0]?.id || 'MATH_JUNIOR_FUNDENMENTAL_01'
+    activeCourseId || courses[0]?.id || 'MATH_JUNIOR_FUNDAMENTAL_01'
   );
   const [coursePasscode, setCoursePasscode] = useState<string>('');
-  const [grade, setGrade] = useState<string>('มัธยมศึกษาปีที่ 6');
+  const [grade, setGrade] = useState<string>('มัธยมศึกษาปีที่ 1');
   const [targetExam, setTargetExam] = useState<string>('A-Level 68');
   const [school, setSchool] = useState<string>('');
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
+
+  React.useEffect(() => {
+    const courseName = selectedCourse?.name || selectedCourseId;
+    const isJunior = courseName.includes('ม.ต้น') || selectedCourseId.toUpperCase().includes('JUNIOR');
+    setGrade(isJunior ? 'มัธยมศึกษาปีที่ 1' : 'มัธยมศึกษาปีที่ 4');
+  }, [selectedCourseId, selectedCourse?.name]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,9 +207,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
       {/* Right Panel — Auth Card */}
       <div className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-[#F7F4EE]">
         <div className="w-full max-w-md bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-xs text-[#1F1B16]">
-          {/* Segmented Control Switcher */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 border border-stone-200/80 rounded-xl mb-6">
-            {(['signin', 'signup'] as const).filter(mode=>!onlyID||mode==='signin').map((mode) => (
+          {/* Registration is disabled for centrally managed MaxUp ID accounts. */}
+          {!onlyID && <div className="grid grid-cols-2 gap-1 p-1 bg-stone-100 border border-stone-200/80 rounded-xl mb-6">
+            {(['signin', 'signup'] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -222,7 +228,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                   : tx('สมัครสมาชิก', 'Create Account')}
               </button>
             ))}
-          </div>
+          </div>}
 
           <h2 className="text-xl font-semibold text-[#1F1B16] mb-1">
             {authMode === 'signin'
@@ -246,7 +252,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
           {/* ─── Sign In Form ─── */}
           {authMode === 'signin' ? (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-950"><strong>MaxUp ID</strong> · ใช้บัญชีเดียวกับ MaxUps Quiz<br/>ใช้รหัสผ่านใหม่ที่ได้รับจากสถาบัน</p>
+              <p className="rounded-xl bg-blue-50 border border-blue-100 p-3 text-sm text-blue-950 leading-relaxed">
+                <strong>MaxUp ID</strong> · {tx('ใช้บัญชีเดียวกับ MaxUp Quiz', 'Use the same account as MaxUp Quiz')}<br />
+                {tx('ใช้รหัสผ่านที่ได้รับจากสถาบัน', 'Use the password issued by the academy')}
+              </p>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   {tx('ชื่อผู้ใช้งาน', 'Username')}
@@ -299,22 +308,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                 )}
               </button>
 
-              <p className="text-center text-xs text-slate-500 pt-2">
+              {!onlyID && <p className="text-center text-xs text-slate-500 pt-2">
                 {tx('ยังไม่มีบัญชีนักเรียน?', 'New student?')}{' '}
                 <button
                   type="button"
                   onClick={() => setAuthMode('signup')}
-                  className="text-amber-400 font-semibold hover:text-amber-300 cursor-pointer underline underline-offset-2"
+                  className="text-[#0B48A1] font-semibold hover:text-[#001B48] cursor-pointer underline underline-offset-2"
                 >
                   {tx('สมัครสมาชิก', 'Create Account')}
                 </button>
+              </p>}
+              <p className="text-center text-xs text-slate-600 pt-1">
+                {tx('ลืมรหัสผ่าน? ติดต่อครูแม็กเพื่อรีเซ็ต MaxUp ID', 'Forgot your password? Contact Coach Max to reset your MaxUp ID.')}
               </p>
             </form>
           ) : (
             /* ─── Sign Up Form ─── */
             <form onSubmit={handleSignUpSubmit} className="space-y-3.5">
-              <div className="p-3 bg-blue-950/40 border border-blue-800/50 rounded-xl flex items-center gap-2.5 text-slate-300">
-                <GraduationCap className="w-4 h-4 text-blue-400 shrink-0" />
+              <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center gap-2.5 text-blue-900">
+                <GraduationCap className="w-4 h-4 text-[#0B48A1] shrink-0" />
                 <span className="text-[11px] leading-relaxed">
                   {tx(
                     'สำหรับนักเรียนเท่านั้น กรุณากรอกรหัสคอร์สที่ได้รับจากครูแม็ก',
@@ -325,7 +337,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     {tx('ชื่อ-นามสกุล', 'Full Name')} *
                   </label>
                   <input
@@ -395,8 +407,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                     <BookOpen className="w-3.5 h-3.5 text-[#0B48A1]" />
                     <span>{tx('เลือกคอร์สและรหัสเข้าเรียน', 'Course & Passcode')}</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-7 min-w-0">
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
                         {tx('คอร์สเรียน', 'Course')} *
                       </label>
@@ -412,7 +424,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                         ))}
                       </select>
                     </div>
-                    <div>
+                    <div className="sm:col-span-5 min-w-0">
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
                         {tx('รหัสคอร์ส', 'Passcode')} *
                       </label>
@@ -423,9 +435,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                           placeholder="MATH01"
                           value={coursePasscode}
                           onChange={(e) => setCoursePasscode(e.target.value)}
-                          className="w-full bg-white border border-amber-300 rounded-lg pl-7 pr-2.5 py-2 text-xs font-mono font-bold tracking-widest text-[#FF7A00] uppercase focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 focus:outline-none"
+                          className="w-full bg-white border border-slate-300 rounded-lg pl-7 pr-2.5 py-2 text-xs font-mono font-bold tracking-widest text-slate-900 uppercase focus:ring-2 focus:ring-[#0B48A1]/30 focus:border-[#0B48A1] focus:outline-none"
                         />
-                        <KeyRound className="w-3.5 h-3.5 text-amber-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <KeyRound className="w-3.5 h-3.5 text-[#0B48A1] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>

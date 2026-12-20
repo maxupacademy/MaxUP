@@ -2263,7 +2263,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? currentUser
       : students[0] || fallbackStudent;
 
-  const activeStudentLessons = lessons.filter((l) => l.studentId === activeStudent.id);
+  const activeStudentLessons = lessons.filter(
+    (lesson) => lesson.studentId === activeStudent.id || (lesson.studentIds || []).includes(activeStudent.id)
+  );
   const activeStudentProgress = progressMap[activeStudent.id] || [];
   const activeStudentVideoProgress = videoProgressMap[activeStudent.id] || [];
 

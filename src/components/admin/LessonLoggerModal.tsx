@@ -765,7 +765,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                       className="text-[11px] font-semibold text-blue-900 hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <UserPlus className="w-3 h-3" />
-                      <span>+ {tx('เพิ่มนักเรียนด่วน', 'Quick Add Student')}</span>
+                      <span>{tx('เพิ่มนักเรียนด่วน', 'Quick Add Student')}</span>
                     </button>
                   </div>
 
@@ -823,7 +823,7 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
                       className="text-[11px] font-semibold text-blue-900 hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
-                      <span>+ {tx('เพิ่มคอร์สด่วน', 'Quick Add Course')}</span>
+                      <span>{tx('เพิ่มคอร์สด่วน', 'Quick Add Course')}</span>
                     </button>
                   </div>
 

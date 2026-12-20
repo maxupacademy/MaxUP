@@ -125,7 +125,7 @@ export const CourseMaterialsView: React.FC = () => {
                 className="flex items-center gap-2 px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs cursor-pointer transition-all active:scale-98"
               >
                 <Plus className="w-4 h-4 text-amber-300" />
-                <span>+ วางลิงก์ไฟล์ Google Drive</span>
+                <span>วางลิงก์ไฟล์ Google Drive</span>
               </button>
             )}
           </div>

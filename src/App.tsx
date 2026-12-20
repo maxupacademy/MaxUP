@@ -99,8 +99,8 @@ const MainContent: React.FC = () => {
 
   const handleLoginSuccess = () => {
     setShowLoginModal(false);
-    const targetTab: AppView = currentUserRole === 'admin' ? 'overview' : 'home';
-    navigate(targetTab, {}, true);
+    // Keep valid deep links. The role guard above redirects only when the
+    // requested view is not available to the account that just signed in.
   };
 
   if (!isLoggedIn || showLoginModal) {

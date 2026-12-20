@@ -93,9 +93,9 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
     }
   };
 
+  const displayedCode = activeCourse.passcode?.trim() || activeCourse.code?.trim() || activeCourse.id;
   const handleCopyPasscode = () => {
-    if (!activeCourse.passcode) return;
-    navigator.clipboard.writeText(activeCourse.passcode);
+    navigator.clipboard.writeText(displayedCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -153,9 +153,9 @@ export const CourseLearningHub: React.FC<CourseLearningHubProps> = ({
                 {currentUserRole === 'admin' ? (
                   <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/90 px-2.5 py-0.5 rounded-lg">
                     <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{tx('รหัสเข้าคอร์ส:', 'Passcode:')}</span>
+                    <span>{tx('รหัสคอร์ส', 'Course code')}</span>
                     <strong className="font-mono text-emerald-950 font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300">
-                      {activeCourse.passcode || 'MATH01'}
+                      {displayedCode}
                     </strong>
                     <button
                       type="button"

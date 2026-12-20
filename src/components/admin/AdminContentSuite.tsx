@@ -115,9 +115,20 @@ export const AdminContentSuite: React.FC = () => {
     setCoursePasscode(course.passcode || '');
   };
 
+  const validCodes = (excludeId?: string) => {
+    const code = courseCode.trim().toUpperCase();
+    const display = coursePasscode.trim().toUpperCase() || code;
+    if (!code || courses.some(c => c.id !== excludeId &&
+      [c.id, c.code, c.passcode].some(value => value && [code, display].includes(value.trim().toUpperCase())))) {
+      alert(tx('กรุณาระบุรหัสวิชาและใช้รหัสที่ไม่ซ้ำกับคอร์สอื่น', 'Enter a course code and use unique codes.'));
+      return false;
+    }
+    return true;
+  };
+
   const handleSaveCourse = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingCourse) return;
+    if (!editingCourse || !validCodes(editingCourse.id)) return;
 
     updateCourse({
       ...editingCourse,
@@ -125,21 +136,21 @@ export const AdminContentSuite: React.FC = () => {
       code: courseCode.trim().toUpperCase(),
       gradeLevel: courseGrade.trim(),
       description: courseDesc.trim(),
-      passcode: coursePasscode.trim().toUpperCase() || 'CHEM68',
+      passcode: coursePasscode.trim().toUpperCase() || courseCode.trim().toUpperCase(),
     });
     setEditingCourse(null);
   };
 
   const handleCreateCourse = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!courseName.trim()) return;
+    if (!courseName.trim() || !validCodes()) return;
 
     addCourse(
       courseName.trim(),
-      courseCode.trim().toUpperCase() || 'COURSE-01',
+      courseCode.trim().toUpperCase(),
       courseDesc.trim() || 'คอร์สเรียนเข้มข้น',
       courseGrade.trim() || 'ม.ปลาย',
-      coursePasscode.trim().toUpperCase() || 'PASS123'
+      coursePasscode.trim().toUpperCase() || courseCode.trim().toUpperCase()
     );
     setIsAddCourseModalOpen(false);
     setCourseName('');

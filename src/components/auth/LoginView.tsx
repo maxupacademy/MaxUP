@@ -432,7 +432,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                         <input
                           type="text"
                           required
-                          placeholder="MATH01"
+                          placeholder={tx('รหัสคอร์สของวิชาที่เลือก', 'Course code for the selected subject')}
                           value={coursePasscode}
                           onChange={(e) => setCoursePasscode(e.target.value)}
                           className="w-full bg-white border border-slate-300 rounded-lg pl-7 pr-2.5 py-2 text-xs font-mono font-bold tracking-widest text-slate-900 uppercase focus:ring-2 focus:ring-[#0B48A1]/30 focus:border-[#0B48A1] focus:outline-none"

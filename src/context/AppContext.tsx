@@ -212,7 +212,8 @@ interface AppContextType {
     status: StudentTopicProgress['status'],
     handwrittenSolutionUrl?: string
   ) => void;
-  adjustStudentTopicCount: (studentId: string, subtopicId: string, delta: number) => void;
+  adjustStudentTopicCount: (studentId: string, subtopicId: string, delta: number) => Promise<boolean>;
+  saveStudentProgress: (studentId: string) => Promise<boolean>;
   updateHomeworkStatus: (homeworkId: string, status: Homework['status'], note?: string) => void;
 
   // Dedicated Homework Suite
@@ -547,16 +548,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDoc(doc(db, 'settings', 'promptpay'), data).catch(() => {});
   };
 
-  // Progress - Derives strictly from current lessons (Single Source of Truth)
+  // Progress - Derives from current lessons + persisted manual study-count deltas
   const [progressMap, setProgressMap] = useState<Record<string, StudentTopicProgress[]>>({});
+  const [manualProgressDeltas, setManualProgressDeltas] = useState<
+    Record<string, Record<string, number>>
+  >(() => {
+    try {
+      const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}manual_progress_deltas`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
 
-  // คำนวณความคืบหน้าของนักเรียนจากคาบเรียนปัจจุบันที่มีอยู่จริงเท่านั้น (Single Source of Truth)
-  // ตัดข้อมูลประวัติค้างหรือ ghost subtopics ที่ไม่มีในคาบเรียนจริงออก 100%
+  // คำนวณความคืบหน้าของนักเรียนจากคาบเรียนปัจจุบัน + ค่าปรับเพิ่ม/ลดรอบเรียนที่บันทึกไว้ใน Firestore
   const computeStudentProgressFromLessons = (
     targetStudentId: string,
-    currentLessons: Lesson[]
+    currentLessons: Lesson[],
+    studentManualDeltas: Record<string, number> = {}
   ): StudentTopicProgress[] => {
-    const studentLessons = currentLessons.filter((l) => l.studentId === targetStudentId);
+    const studentLessons = currentLessons.filter(
+      (l) =>
+        l.studentId === targetStudentId ||
+        (l.studentIds && l.studentIds.includes(targetStudentId))
+    );
 
     const subtopicStats = new Map<
       string,
@@ -580,34 +595,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     });
 
+    const allSubIds = new Set<string>([
+      ...Array.from(subtopicStats.keys()),
+      ...Object.keys(studentManualDeltas),
+    ]);
+
     const calculatedList: StudentTopicProgress[] = [];
-    subtopicStats.forEach((stat, subId) => {
-      calculatedList.push({
-        subtopicId: subId,
-        studyCount: stat.count,
-        status: stat.count >= 3 ? 'mastered' : 'completed',
-        lastStudiedDate: stat.latestDate,
-        handwrittenSolutionUrl: stat.handwrittenSolutionUrl,
-      });
+    allSubIds.forEach((subId) => {
+      const stat = subtopicStats.get(subId);
+      const lessonCount = stat?.count || 0;
+      const delta = studentManualDeltas[subId] || 0;
+      const finalCount = Math.max(0, lessonCount + delta);
+      if (finalCount > 0) {
+        calculatedList.push({
+          subtopicId: subId,
+          studyCount: finalCount,
+          status: finalCount >= 3 ? 'mastered' : 'completed',
+          lastStudiedDate: stat?.latestDate || '',
+          handwrittenSolutionUrl: stat?.handwrittenSolutionUrl,
+        });
+      }
     });
 
     return calculatedList;
   };
 
   const recomputeAllStudentsProgress = (
-    allLessons: Lesson[]
+    allLessons: Lesson[],
+    deltasMap: Record<string, Record<string, number>> = manualProgressDeltas
   ): Record<string, StudentTopicProgress[]> => {
     const newProgressMap: Record<string, StudentTopicProgress[]> = {};
     const allStudentIds = new Set<string>();
 
     allLessons.forEach((l) => {
       if (l.studentId) allStudentIds.add(l.studentId);
+      if (l.studentIds) l.studentIds.forEach((id) => allStudentIds.add(id));
     });
     students.forEach((s) => allStudentIds.add(s.id));
+    Object.keys(deltasMap).forEach((stId) => allStudentIds.add(stId));
     if (currentUser?.id) allStudentIds.add(currentUser.id);
 
     allStudentIds.forEach((stId) => {
-      newProgressMap[stId] = computeStudentProgressFromLessons(stId, allLessons);
+      newProgressMap[stId] = computeStudentProgressFromLessons(
+        stId,
+        allLessons,
+        deltasMap[stId] || {}
+      );
     });
 
     return newProgressMap;
@@ -651,12 +684,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   }, [homeworks]);
 
-  // Synchronize progressMap strictly from active lessons in real-time
+  // Synchronize progressMap from active lessons + persisted manual deltas in real-time
   useEffect(() => {
-    const cleanMap = recomputeAllStudentsProgress(lessons);
+    const cleanMap = recomputeAllStudentsProgress(lessons, manualProgressDeltas);
     setProgressMap(cleanMap);
     safeSetLocalStorage(`${STORAGE_KEY_PREFIX}progress`, safeJsonStringify(cleanMap));
-  }, [lessons, students]);
+    safeSetLocalStorage(
+      `${STORAGE_KEY_PREFIX}manual_progress_deltas`,
+      safeJsonStringify(manualProgressDeltas)
+    );
+  }, [lessons, students, manualProgressDeltas]);
 
   // Two-Way Backfill & Deduplication: Synchronize past/standalone lessons into schedulePlans
   // and deduplicate any overlapping duplicate items on the calendar
@@ -762,17 +799,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         remoteLessons.sort((a, b) => (b.lessonDate || '').localeCompare(a.lessonDate || ''));
         setLessons(remoteLessons);
-
-        // คำนวณความคืบหน้าของนักเรียนทุกคนใหม่ทันทีจากคาบเรียนจริงที่อัปเดตจาก Firestore (Single Source of Truth)
-        const updatedMap = recomputeAllStudentsProgress(remoteLessons);
-        setProgressMap(updatedMap);
       },
       (err) => console.warn('Lessons realtime note:', err)
     );
 
-    // 2. Realtime Student Progress Listener
-    // เนื่องจากยึดตาม lessons เป็นหลัก 100% จึงไม่ให้ข้อมูลขยะเก่าจาก progress collection มาทับ
-    const unsubProgress = () => {};
+    // 2. Realtime Student Progress Listener (อ่านเฉพาะ manualDeltas เพื่อไม่ให้ ghost subtopics กลับมา)
+    const unsubProgress =
+      currentUser.role === 'admin'
+        ? onSnapshot(
+            collection(db, 'progress'),
+            (snapshot) => {
+              const nextDeltas: Record<string, Record<string, number>> = {};
+              snapshot.forEach((docItem) => {
+                const data = docItem.data() as { manualDeltas?: Record<string, number> };
+                if (data?.manualDeltas && typeof data.manualDeltas === 'object') {
+                  nextDeltas[docItem.id] = data.manualDeltas;
+                }
+              });
+              setManualProgressDeltas(nextDeltas);
+            },
+            (err) => console.warn('Progress realtime note:', err)
+          )
+        : onSnapshot(
+            doc(db, 'progress', currentUser.id),
+            (snapshot) => {
+              const data = snapshot.data() as { manualDeltas?: Record<string, number> } | undefined;
+              setManualProgressDeltas((prev) => ({
+                ...prev,
+                [currentUser.id]:
+                  data?.manualDeltas && typeof data.manualDeltas === 'object'
+                    ? data.manualDeltas
+                    : {},
+              }));
+            },
+            (err) => console.warn('Student progress realtime note:', err)
+          );
 
     // 3. Realtime Schedules & Payment Plans Listener
     const unsubSchedules = onSnapshot(
@@ -1612,56 +1673,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const adjustStudentTopicCount = (
+  const adjustStudentTopicCount = async (
     studentId: string,
     subtopicId: string,
     delta: number
-  ) => {
-    setProgressMap((prev) => {
-      const studentProgress = prev[studentId] || [];
-      const existingIdx = studentProgress.findIndex((p) => p.subtopicId === subtopicId);
-      let updated: StudentTopicProgress[];
+  ): Promise<boolean> => {
+    const lessonCount = lessons.filter(
+      (l) =>
+        (l.studentId === studentId || (l.studentIds && l.studentIds.includes(studentId))) &&
+        (l.subtopicIds || []).includes(subtopicId)
+    ).length;
 
-      if (existingIdx >= 0) {
-        const existing = studentProgress[existingIdx];
-        const newCount = Math.max(0, (existing.studyCount || 0) + delta);
-        const newStatus =
-          newCount > 0
-            ? existing.status === 'not_started'
-              ? 'completed'
-              : existing.status
-            : 'not_started';
-        updated = studentProgress.map((p, idx) =>
-          idx === existingIdx
-            ? {
-                ...p,
-                studyCount: newCount,
-                status: newStatus,
-                lastStudiedDate: newCount > 0 ? new Date().toISOString().split('T')[0] : p.lastStudiedDate,
-              }
-            : p
-        );
-      } else {
-        const newCount = Math.max(0, delta > 0 ? delta : 0);
-        if (newCount > 0) {
-          updated = [
-            ...studentProgress,
-            {
-              subtopicId,
-              status: 'completed',
-              studyCount: newCount,
-              lastStudiedDate: new Date().toISOString().split('T')[0],
-            },
-          ];
-        } else {
-          updated = studentProgress;
-        }
-      }
+    const prevStudentDeltas = manualProgressDeltas[studentId] || {};
+    const currentDelta = prevStudentDeltas[subtopicId] || 0;
+    const currentTotal = Math.max(0, lessonCount + currentDelta);
+    const targetTotal = Math.max(0, currentTotal + delta);
+    const nextDelta = targetTotal - lessonCount;
 
-      const res = { ...prev, [studentId]: updated };
-      safeSetDoc(doc(db, 'progress', studentId), { progress: updated });
-      return res;
-    });
+    const nextStudentDeltas: Record<string, number> = { ...prevStudentDeltas };
+    if (nextDelta === 0) {
+      delete nextStudentDeltas[subtopicId];
+    } else {
+      nextStudentDeltas[subtopicId] = nextDelta;
+    }
+
+    setManualProgressDeltas((prev) => ({ ...prev, [studentId]: nextStudentDeltas }));
+
+    try {
+      await setDoc(
+        doc(db, 'progress', studentId),
+        {
+          manualDeltas: nextStudentDeltas,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to save manual study count delta:', err);
+      return false;
+    }
+  };
+
+  const saveStudentProgress = async (studentId: string): Promise<boolean> => {
+    try {
+      await setDoc(
+        doc(db, 'progress', studentId),
+        {
+          manualDeltas: manualProgressDeltas[studentId] || {},
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to save student progress:', err);
+      return false;
+    }
   };
 
   const updateHomeworkStatus = (
@@ -2324,6 +2392,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         progressMap,
         updateStudentTopicStatus,
         adjustStudentTopicCount,
+        saveStudentProgress,
         updateHomeworkStatus,
 
         homeworks,

@@ -298,7 +298,7 @@ export const SchedulePlannerView: React.FC<SchedulePlannerViewProps> = ({
                 className="flex items-center gap-1.5 px-4 py-2 bg-[#FF7A00] hover:bg-[#F55D00] text-white rounded-xl text-xs font-semibold cursor-pointer transition-colors active:scale-[0.98] min-h-[40px]"
               >
                 <Plus className="w-4 h-4" strokeWidth={1.5} />
-                <span>{tx('เพิ่มคาบเรียน', 'Add session')}</span>
+                <span>{tx('เพิ่มคาบสอน', 'Add session')}</span>
               </button>
             )}
           </div>

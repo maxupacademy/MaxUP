@@ -154,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               title={tx('ลงตารางสอนล่วงหน้า หรือ บันทึกคาบที่สอนแล้ว', 'Schedule Ahead or Log Lesson')}
             >
               <PlusCircle className="w-4 h-4 text-white" strokeWidth={1.5} />
-              <span className="hidden xl:inline">{tx('เพิ่มคาบเรียน', 'Add Session')}</span>
+              <span className="hidden xl:inline">{tx('เพิ่มคาบสอน', 'Add session')}</span>
               {pendingSchedulePlans && pendingSchedulePlans.length > 0 && (
                 <span
                   className="ml-0.5 min-w-[18px] h-[18px] px-1 bg-[#001B48] text-white text-[10px] font-medium tabular-nums rounded-md flex items-center justify-center"
@@ -290,13 +290,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           const current=String(fields.get('old')),next=String(fields.get('next'));
           if(current===next||next!==fields.get('repeat')){out.textContent='กรุณาใช้รหัสใหม่และกรอกยืนยันให้ตรงกัน';return}
           button.disabled=true;
-          try{await changePassword(current,next);form.reset();out.textContent='เปลี่ยนรหัสผ่านทั้งสองเว็บสำเร็จแล้ว'}
+          try{await changePassword(current,next);form.reset();out.textContent='เปลี่ยนรหัสผ่านทั้ง 3 เว็บ (Web, Quiz, Flashcard) สำเร็จแล้ว'}
           catch{out.textContent='เปลี่ยนรหัสไม่ได้ กรุณาตรวจสอบรหัสปัจจุบันและการเชื่อมต่อ'}
           finally{button.disabled=false}
         }}>
           <h2 className="font-bold text-lg">เปลี่ยนรหัสผ่าน MaxUp ID</h2>
           {['old','next','repeat'].map((name,i)=><input key={name} name={name} type="password" className="p-3 border rounded-xl" required minLength={i?12:1} maxLength={128} autoComplete={i?'new-password':'current-password'} placeholder={['รหัสผ่านปัจจุบัน','รหัสใหม่อย่างน้อย 12 ตัวอักษร','ยืนยันรหัสใหม่'][i]}/>)}
-          <output role="status"/><button type="submit" className="bg-blue-950 text-white rounded-xl py-3">บันทึกรหัสผ่านทั้งสองเว็บ</button>
+          <output role="status"/><button type="submit" className="bg-blue-950 text-white rounded-xl py-3">บันทึกรหัสผ่าน (ใช้ร่วมกันทั้ง 3 เว็บ)</button>
           <button type="button" onClick={e=>e.currentTarget.closest('dialog')?.close()} className="cursor-pointer">{tx('ปิด', 'Close')}</button>
         </form>
       </dialog>}

@@ -32,6 +32,8 @@ import {
   Check,
   PenTool,
   Lock,
+  Save,
+  Loader2,
 } from 'lucide-react';
 import { MathText } from '../ui/MathText';
 
@@ -55,6 +57,7 @@ export const SyllabusManager: React.FC = () => {
     progressMap,
     updateStudentTopicStatus,
     adjustStudentTopicCount,
+    saveStudentProgress,
     materials,
     addMaterial,
     deleteMaterial,
@@ -94,6 +97,60 @@ export const SyllabusManager: React.FC = () => {
       }
     }
   }, [selectedStudentFilterId, students, currentUserRole, activeSubjectId, setActiveSubjectId, subjects]);
+
+  // Save status feedback for manual study count adjustments
+  const [progressSaveStatus, setProgressSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [progressSaveMessage, setProgressSaveMessage] = useState<string>('');
+
+  const handleAdjustCount = async (subId: string, delta: number) => {
+    if (effectiveStudentId === 'all') {
+      setProgressSaveStatus('error');
+      setProgressSaveMessage(
+        tx(
+          'กรุณาเลือกชื่อนักเรียนก่อนเพิ่ม/ลดรอบการเรียน',
+          'Please select a student before adjusting study count'
+        )
+      );
+      return;
+    }
+    setProgressSaveStatus('saving');
+    setProgressSaveMessage(tx('กำลังบันทึก...', 'Saving...'));
+    const ok = await adjustStudentTopicCount(effectiveStudentId, subId, delta);
+    if (ok) {
+      setProgressSaveStatus('saved');
+      setProgressSaveMessage(tx('บันทึกจำนวนรอบแล้ว', 'Saved study count'));
+    } else {
+      setProgressSaveStatus('error');
+      setProgressSaveMessage(
+        tx(
+          'บันทึกไม่สำเร็จ กรุณากดปุ่มบันทึกอีกครั้ง',
+          'Save failed. Please click Save to retry'
+        )
+      );
+    }
+  };
+
+  const handleExplicitSaveProgress = async () => {
+    if (effectiveStudentId === 'all') {
+      setProgressSaveStatus('error');
+      setProgressSaveMessage(
+        tx('กรุณาเลือกชื่อนักเรียนก่อนกดบันทึก', 'Please select a student before saving')
+      );
+      return;
+    }
+    setProgressSaveStatus('saving');
+    setProgressSaveMessage(tx('กำลังบันทึก...', 'Saving...'));
+    const ok = await saveStudentProgress(effectiveStudentId);
+    if (ok) {
+      setProgressSaveStatus('saved');
+      setProgressSaveMessage(tx('บันทึกข้อมูลการเรียนลงระบบแล้ว', 'Progress saved to cloud'));
+    } else {
+      setProgressSaveStatus('error');
+      setProgressSaveMessage(
+        tx('บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'Save failed. Please try again')
+      );
+    }
+  };
 
   // Material reader modal
   const [selectedMaterialForReader, setSelectedMaterialForReader] = useState<CourseMaterial | null>(null);
@@ -487,7 +544,7 @@ export const SyllabusManager: React.FC = () => {
 
   const [studioOpen,setStudioOpen]=React.useState(false);
   if (currentUserRole === 'admin' && studioOpen) {
-    return <SyllabusStudio back={()=>setStudioOpen(false)} />;
+    return <SyllabusStudio back={() => setStudioOpen(false)} initialCourseId={activeSubjectId} />;
   }
   const isEnrolled =
     currentUserRole === 'admin' ||
@@ -541,12 +598,8 @@ export const SyllabusManager: React.FC = () => {
           if (effectiveStudentId === 'all') {
             return matchingLessons.length > 0;
           }
-          const studentLessons = matchingLessons.filter(
-            (l) => l.studentId === effectiveStudentId || (l.studentIds && l.studentIds.includes(effectiveStudentId))
-          );
-          if (studentLessons.length > 0) return true;
           const prog = (progressMap[effectiveStudentId] || []).find((p) => p.subtopicId === sub.id);
-          return prog && (prog.studyCount || 0) > 0;
+          return Boolean(prog && (prog.studyCount || 0) > 0);
         }).length;
         const courseProgressPercent =
           totalSubCount > 0 ? Math.round((completedSubCount / totalSubCount) * 100) : 0;
@@ -563,8 +616,23 @@ export const SyllabusManager: React.FC = () => {
                     <h4 className="font-semibold text-[#1F1B16] text-sm">
                       {tx('ติดตามสถานะการเรียนและจำนวนครั้งที่เรียน', 'Learning progress & study count')}
                     </h4>
-                    <span className="text-[11px] bg-stone-100 text-[#5E554A] font-medium px-2 py-0.5 rounded-md border border-stone-200/80">
-                      {tx('ซิงค์อัตโนมัติ', 'Auto-synced')}
+                    <span
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded-md border inline-flex items-center gap-1 ${
+                        progressSaveStatus === 'saving'
+                          ? 'bg-blue-50 text-[#0B48A1] border-blue-200'
+                          : progressSaveStatus === 'saved'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : progressSaveStatus === 'error'
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : 'bg-stone-100 text-[#5E554A] border-stone-200/80'
+                      }`}
+                    >
+                      {progressSaveStatus === 'saving' && <Loader2 className="w-3 h-3 animate-spin" />}
+                      <span>
+                        {progressSaveStatus === 'idle'
+                          ? tx('ซิงค์อัตโนมัติ', 'Auto-synced')
+                          : progressSaveMessage}
+                      </span>
                     </span>
                   </div>
                   <p className="text-[#5E554A] text-[11px] mt-0.5">
@@ -598,6 +666,22 @@ export const SyllabusManager: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                  )}
+                  {effectiveStudentId !== 'all' && (
+                    <button
+                      type="button"
+                      disabled={progressSaveStatus === 'saving'}
+                      onClick={() => void handleExplicitSaveProgress()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B48A1] hover:bg-[#001B48] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                      title={tx('บันทึกจำนวนรอบการเรียนลงฐานข้อมูล', 'Save study counts to database')}
+                    >
+                      {progressSaveStatus === 'saving' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      )}
+                      <span>{tx('บันทึก', 'Save')}</span>
+                    </button>
                   )}
                 </div>
               ) : (
@@ -1008,7 +1092,8 @@ export const SyllabusManager: React.FC = () => {
                               : effectiveStudentId
                               ? lessons.filter(
                                   (l) =>
-                                    l.studentId === effectiveStudentId &&
+                                    (l.studentId === effectiveStudentId ||
+                                      (l.studentIds && l.studentIds.includes(effectiveStudentId))) &&
                                     (l.subtopicIds || []).includes(sub.id)
                                 )
                               : [];
@@ -1036,9 +1121,7 @@ export const SyllabusManager: React.FC = () => {
                                     (p) => p.subtopicId === sub.id
                                   )
                                 : undefined;
-                              const lessonCount = studentLessonsWithSub.length;
-                              // ยึดตามคาบเรียนจริงในระบบ (Single Source of Truth) หากมีคาบเรียนให้นับตามจำนวนคาบจริงทันที
-                              totalStudyCount = lessonCount > 0 ? lessonCount : (progress?.studyCount || 0);
+                              totalStudyCount = progress?.studyCount ?? 0;
                               isCompleted = totalStudyCount > 0;
                               latestDate = studentLessonsWithSub[0]?.lessonDate || (totalStudyCount > 0 ? progress?.lastStudiedDate : '') || '';
                               handwrittenUrl =
@@ -1131,24 +1214,28 @@ export const SyllabusManager: React.FC = () => {
                                       >
                                         <button
                                           type="button"
-                                          onClick={() => {
-                                            const targetId = effectiveStudentId === 'all' ? (students[0]?.id || '') : effectiveStudentId;
-                                            if (targetId) adjustStudentTopicCount(targetId, sub.id, 1);
-                                          }}
-                                          className="h-7 px-2.5 text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg hover:border-amber-400 cursor-pointer transition-colors shadow-2xs inline-flex items-center gap-1"
-                                          title="เพิ่มจำนวนครั้งที่เรียนซ้ำ +1 รอบ"
+                                          disabled={progressSaveStatus === 'saving'}
+                                          onClick={() => void handleAdjustCount(sub.id, 1)}
+                                          className="h-7 px-2.5 text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg hover:border-amber-400 cursor-pointer disabled:opacity-50 transition-colors shadow-2xs inline-flex items-center gap-1"
+                                          title={
+                                            effectiveStudentId === 'all'
+                                              ? 'กรุณาเลือกชื่อนักเรียนก่อนเพิ่มรอบ'
+                                              : 'เพิ่มจำนวนครั้งที่เรียนซ้ำ +1 รอบ'
+                                          }
                                         >
                                           +1 รอบ
                                         </button>
                                         {totalStudyCount > 0 && (
                                           <button
                                             type="button"
-                                            onClick={() => {
-                                              const targetId = effectiveStudentId === 'all' ? (students[0]?.id || '') : effectiveStudentId;
-                                              if (targetId) adjustStudentTopicCount(targetId, sub.id, -1);
-                                            }}
-                                            className="h-7 px-2 text-xs font-semibold text-slate-500 hover:text-red-700 bg-slate-50 hover:bg-red-50 border border-slate-200 rounded-lg cursor-pointer transition-colors inline-flex items-center"
-                                            title="ลดจำนวนครั้งที่เรียน -1 รอบ"
+                                            disabled={progressSaveStatus === 'saving'}
+                                            onClick={() => void handleAdjustCount(sub.id, -1)}
+                                            className="h-7 px-2 text-xs font-semibold text-slate-500 hover:text-red-700 bg-slate-50 hover:bg-red-50 border border-slate-200 rounded-lg cursor-pointer disabled:opacity-50 transition-colors inline-flex items-center"
+                                            title={
+                                              effectiveStudentId === 'all'
+                                                ? 'กรุณาเลือกชื่อนักเรียนก่อนลดรอบ'
+                                                : 'ลดจำนวนครั้งที่เรียน -1 รอบ'
+                                            }
                                           >
                                             -1
                                           </button>

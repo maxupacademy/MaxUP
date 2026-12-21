@@ -51,7 +51,7 @@ export function StudentID({student:s}:{student:UserProfile}){
  }
  const active=s.isActive!==false;
  function toggle(){
-  if(!confirm((active?'ระงับ':'เปิด')+' MaxUp ID ของ '+s.username+' ทั้งสองเว็บ?'))return;
+  if(!confirm((active?'ระงับ':'เปิด')+' MaxUp ID ของ '+s.username+' ทั้ง 3 เว็บ (Web, Quiz, Flashcard)?'))return;
   run(async()=>{const batch=writeBatch(db);batch.update(doc(db,'users',s.id),{isActive:!active});batch.update(doc(db,'maxupAccounts',s.id),{active:!active});await batch.commit()},'อัปเดตสถานะแล้ว');
  }
  return <div className="mt-3">
@@ -60,7 +60,7 @@ export function StudentID({student:s}:{student:UserProfile}){
  <button aria-label="ปิด" className="float-right p-2 text-xl" onClick={()=>{setOpen(false);setReset(false)}}>×</button>
  <p className="text-xs font-semibold text-blue-800">MAXUP ID · {s.username}</p><h2 className="text-xl font-bold my-2">{s.fullName}</h2>
  <div className="flex flex-wrap gap-2 my-4"><button className={button} onClick={()=>{setReset(!reset);setMsg('')}}>รีเซ็ตรหัสผ่าน</button><button className="border rounded-xl px-3 py-2" disabled={busy} onClick={toggle}>{active?'ระงับบัญชี':'เปิดบัญชี'}</button></div>
- {reset&&<form className="space-y-2 bg-slate-50 p-3 rounded-xl" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);if(f.get('password')!==f.get('confirm'))return setMsg('รหัสผ่านไม่ตรงกัน');run(()=>manageID({action:'reset',uid:s.id,password:f.get('password')}),'เปลี่ยนรหัสผ่านทั้งสองเว็บแล้ว')}}>
+ {reset&&<form className="space-y-2 bg-slate-50 p-3 rounded-xl" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);if(f.get('password')!==f.get('confirm'))return setMsg('รหัสผ่านไม่ตรงกัน');run(()=>manageID({action:'reset',uid:s.id,password:f.get('password')}),'เปลี่ยนรหัสผ่านทั้ง 3 เว็บแล้ว')}}>
  {['password','confirm'].map((n,i)=><input key={n} className="w-full bg-white rounded-lg p-3 border" type="password" name={n} required minLength={12} maxLength={128} autoComplete="new-password" placeholder={i?'ยืนยันรหัสผ่าน':'รหัสใหม่อย่างน้อย 12 ตัวอักษร'}/>)}<button className={button} disabled={busy}>ยืนยันรีเซ็ต</button></form>}
  <p role="status" className="text-blue-800 my-2">{msg}</p>
  <h3 className="font-bold mt-5">ประวัติการสอบ {rows&&'· '+rows.length+' ครั้ง'}</h3>

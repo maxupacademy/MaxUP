@@ -166,7 +166,7 @@ export const StudentManager: React.FC = () => {
       if(editingStudent)await updateDoc(doc(db,'users',editingStudent.id),profile);
       else await manageID({action:'create',profile:{...profile,username:studentUsername.trim().toLowerCase()},password:studentPassword});
       setStudentPassword('');setIsAdding(false);
-      setNotice(editingStudent?'บันทึกคอร์สและข้อมูลแล้ว':'สร้าง MaxUp ID สำเร็จ · ใช้ได้ทั้งสองเว็บ');
+      setNotice(editingStudent?'บันทึกคอร์สและข้อมูลแล้ว':'สร้าง MaxUp ID สำเร็จ · ใช้ได้ทั้ง 3 เว็บ (Web, Quiz, Flashcard)');
     }catch(err){setNotice(err instanceof Error?err.message:'บันทึกไม่สำเร็จ')}finally{setSaving(false)}
   };
 

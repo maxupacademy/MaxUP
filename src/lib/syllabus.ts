@@ -27,6 +27,55 @@ export async function requestSheet(operation:string,params:Record<string,string>
 export const uniqueRows=(rows:string[][],column:number)=>
   [...new Map(rows.map(row=>[row[column],row])).values()];
 
+export function inferSubtopicHierarchy(
+  parts: string[][],
+  prevSubtopics?: Array<{ id: string; level?: number; parentId?: string }>
+): Map<string, { level: 1 | 2 | 3 | 4; parentId?: string }> {
+  const result = new Map<string, { level: 1 | 2 | 3 | 4; parentId?: string }>();
+  const prefixToId = new Map<string, string>();
+  const prevById = new Map((prevSubtopics || []).map((s) => [s.id, s]));
+
+  for (const row of parts) {
+    const id = row[8];
+    const title = row[9] || '';
+    const match = title.match(/^\s*(\d+(?:\.\d+)+)/);
+    if (match) {
+      prefixToId.set(match[1], id);
+    }
+  }
+
+  for (const row of parts) {
+    const id = row[8];
+    const title = row[9] || '';
+    const existing = prevById.get(id);
+    const match = title.match(/^\s*(\d+(?:\.\d+)+)/);
+
+    let inferredLevel = 1;
+    let inferredParentId: string | undefined = undefined;
+
+    if (match) {
+      const prefix = match[1];
+      const dots = (prefix.match(/\./g) || []).length;
+      inferredLevel = Math.min(4, Math.max(1, dots));
+      if (dots > 1) {
+        const parentPrefix = prefix.slice(0, prefix.lastIndexOf('.'));
+        inferredParentId = prefixToId.get(parentPrefix);
+      }
+    }
+
+    const level = (
+      existing?.level && existing.level >= 1 && existing.level <= 4
+        ? existing.level
+        : inferredLevel
+    ) as 1 | 2 | 3 | 4;
+    const parentId = existing?.parentId || inferredParentId;
+
+    result.set(id, { level, parentId });
+  }
+
+  return result;
+}
+
 export async function publishSyllabus(sheet:Sheet){
   const latest=await requestSheet('read');
   if(latest.version!==sheet.version)throw Error('ชีตเปลี่ยนแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนเผยแพร่');
@@ -58,9 +107,12 @@ export async function publishSyllabus(sheet:Sheet){
         const topicId=row[6];
         const prev=old?.topics?.find((t:{id:string})=>t.id===topicId);
         const parts=group.filter(r=>r[6]===topicId);
+        const hierarchy=inferSubtopicHierarchy(parts,prev?.subtopics);
         const subtopics=parts.map((sub,index)=>{
           const existing=prev?.subtopics?.find((s:{id:string})=>s.id===sub[8]);
+          const node=hierarchy.get(sub[8]);
           return {...existing,id:sub[8],topicId,name:sub[9],difficulty:sub[10]||'basic',sortOrder:index+1,
+            level:node?.level||1,...(node?.parentId?{parentId:node.parentId}:{}),
             archived:!!sub[12]};
         });
         if(prev?.subtopics?.some((s:{id:string})=>!parts.some(r=>r[8]===s.id)))

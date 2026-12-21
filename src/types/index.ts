@@ -58,6 +58,7 @@ export interface Topic {
 // Course represents a learning course (คอร์สเรียน)
 export interface Course {
   archived?: boolean;
+  syllabusVersion?: string;
   id: string;
   name: string;
   code: string;

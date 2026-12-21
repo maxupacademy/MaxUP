@@ -567,7 +567,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {tx('ไม่พบบันทึกการสอน', 'No lesson logs found')}
             </p>
             <p className="text-[11px] text-slate-400 mt-1">
-              {tx('กดปุ่มบันทึกการสอนใหม่เพื่อเริ่มบันทึกคาบเรียน', 'Select “New Lesson Log” to record a session')}
+              {tx('กดปุ่ม "เพิ่มคาบสอน" เพื่อเริ่มลงตารางหรือบันทึกคาบเรียน', 'Select "Add session" to schedule or log a lesson')}
             </p>
           </div>
         ) : (

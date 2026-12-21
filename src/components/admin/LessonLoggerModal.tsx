@@ -154,6 +154,9 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   const [showQuickAddStudent, setShowQuickAddStudent] = useState(false);
   const [quickStudentNickname, setQuickStudentNickname] = useState('');
   const [quickStudentFullName, setQuickStudentFullName] = useState('');
+  const [quickID, setQuickID] = useState('');
+  const [quickPassword, setQuickPassword] = useState('');
+  const [creating, setCreating] = useState(false);
 
   // Quick inline add course state if courses list is empty
   const [showQuickAddCourse, setShowQuickAddCourse] = useState(false);
@@ -314,7 +317,6 @@ export const LessonLoggerModal: React.FC<LessonLoggerModalProps> = ({
   const durationMinutes = calculateDuration(startTime, endTime);
   const durationHours = (durationMinutes / 60).toFixed(1);
 
-  const [quickID,setQuickID]=useState(''),[quickPassword,setQuickPassword]=useState(''),[creating,setCreating]=useState(false);
   const handleQuickCreateStudent = async () => {
     if(creating||!quickStudentNickname.trim()||!quickID.trim()||quickPassword.length<12){
       setErrorMessage('กรุณากรอกชื่อเล่น MaxUp ID และรหัสผ่านอย่างน้อย 12 ตัวอักษร');
